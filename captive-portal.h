@@ -14,10 +14,10 @@ const char index_html[] PROGMEM = R"rawliteral(
   <meta charset="UTF-8">
   <style>
     :root {
-      --content-color: #ff8c42;
-      --content-color-dark: #e67a30;
-      --content-color-darker: #cc6b29;
-      --content-color-glow: rgba(255, 140, 66, 0.3);
+      --content-color: #9b59b6;
+      --content-color-dark: #8e44ad;
+      --content-color-darker: #7d3c98;
+      --content-color-glow: rgba(155, 89, 182, 0.3);
     }
     
     * {
@@ -530,17 +530,17 @@ const char index_html[] PROGMEM = R"rawliteral(
         <h4>Theme</h4>
         <label>Accent Color:</label>
         <select id="themeColor">
-          <option value="#ff8c42">Orange (Default)</option>
+          <option value="#9b59b6" selected>Purple</option>
+          <option value="#ff8c42">Orange</option>
           <option value="#66d9ef">Cyan</option>
           <option value="#a8dadc">Light Blue</option>
           <option value="#2ecc71">Green</option>
           <option value="#e74c3c">Red</option>
-          <option value="#9b59b6">Purple</option>
           <option value="#f39c12">Yellow</option>
           <option value="#e91e63">Pink</option>
           <option value="custom">Custom</option>
         </select>
-        <input type="color" id="customColor" value="#ff8c42" style="margin-top: 10px; display: none;">
+        <input type="color" id="customColor" value="#9b59b6" style="margin-top: 10px; display: none;">
       </div>
 
       <button class="btn-settings" style="width: 100%; margin-top: 20px;" onclick="openMotorControl()">Manual Motor Control</button>
