@@ -6,6 +6,7 @@
 #include <ESP32Servo.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include <Preferences.h>
 #include "face-bitmaps.h"
 #include "movement-sequences.h"
 #include "captive-portal.h"
@@ -46,6 +47,7 @@ const byte DNS_PORT = 53;
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 WebServer server(80);
+Preferences preferences;
 
 // Global state for animations
 String currentCommand = "";
@@ -377,6 +379,13 @@ void setup() {
   display.println(F("Setting up WiFi..."));
   display.display();
 
+  preferences.begin("sesame", false);
+  for (int i = 0; i < 8; i++) {
+    char key[8];
+    snprintf(key, sizeof(key), "trim%d", i);
+    servoSubtrim[i] = preferences.getChar(key, 0);
+  }
+
   // --- WIFI CONFIGURATION ---
   // Try to connect to network first if configured
   if (ENABLE_NETWORK_MODE && String(NETWORK_SSID).length() > 0) {
@@ -539,7 +548,7 @@ void loop() {
         else if(strcmp(command_buffer, "rn sg") == 0) { currentCommand = "shrug"; runShrugPose(); }
         else if(strcmp(command_buffer, "rn dd") == 0) { currentCommand = "dead"; runDeadPose(); }
         else if(strcmp(command_buffer, "rn cb") == 0) { currentCommand = "crab"; runCrabPose(); }
-        else if (strcmp(command_buffer, "subtrim") == 0 || strcmp(command_buffer, "st") == 0) {
+        else if (strcmp(command_buffer, "subtrim") == 0) {
           Serial.println("Subtrim values:");
           for (int i = 0; i < 8; i++) {
             Serial.print("Motor "); Serial.print(i); Serial.print(": ");
@@ -547,7 +556,7 @@ void loop() {
             Serial.println(servoSubtrim[i]);
           }
         }
-        else if (strcmp(command_buffer, "subtrim save") == 0 || strcmp(command_buffer, "st save") == 0) {
+        else if (strcmp(command_buffer, "subtrim save") == 0) {
           Serial.println("Copy and paste this into your code:");
           Serial.print("int8_t servoSubtrim[8] = {");
           for (int i = 0; i < 8; i++) {
@@ -556,26 +565,23 @@ void loop() {
           }
           Serial.println("};");
         }
-        else if (strncmp(command_buffer, "subtrim reset", 13) == 0 || strncmp(command_buffer, "st reset", 8) == 0) {
-          for (int i = 0; i < 8; i++) servoSubtrim[i] = 0;
-          Serial.println("All subtrim values reset to 0");
+        else if (strcmp(command_buffer, "subtrim reset") == 0) {
+          eraseSubtrim();
         }
-        else if (strncmp(command_buffer, "subtrim ", 8) == 0 || strncmp(command_buffer, "st ", 3) == 0) {
-          const char* params = (command_buffer[1] == 't') ? command_buffer + 3 : command_buffer + 8;
+        else if (strncmp(command_buffer, "subtrim ", 8) == 0) {
           int trimMotor, trimValue;
-          if (sscanf(params, "%d %d", &trimMotor, &trimValue) == 2) {
+          if (sscanf(command_buffer + 8, "%d %d", &trimMotor, &trimValue) == 2) {
             if (trimMotor >= 0 && trimMotor < 8) {
-              if (trimValue >= -90 && trimValue <= 90) {
-                servoSubtrim[trimMotor] = trimValue;
-                Serial.print("Motor "); Serial.print(trimMotor); Serial.print(" subtrim set to ");
-                if (trimValue >= 0) Serial.print("+");
-                Serial.println(trimValue);
-              } else {
-                Serial.println("Subtrim value must be between -90 and +90");
-              }
+              servoSubtrim[trimMotor] = constrain(trimValue, -90, 90);
+              saveSubtrim(trimMotor);
+              Serial.print("Motor "); Serial.print(trimMotor); Serial.print(" subtrim set to ");
+              if (servoSubtrim[trimMotor] >= 0) Serial.print("+");
+              Serial.println(servoSubtrim[trimMotor]);
             } else {
               Serial.println("Invalid motor number (0-7)");
             }
+          } else {
+            Serial.println("Usage: subtrim <motor 0-7> <value -90 to 90>");
           }
         }
         else if (strncmp(command_buffer, "all ", 4) == 0) {
@@ -765,6 +771,20 @@ void updateIdleBlink() {
 }
 
 // ====== HELPERS ======
+void saveSubtrim(uint8_t motor) {
+  if (motor < 8) {
+    char key[8];
+    snprintf(key, sizeof(key), "trim%d", motor);
+    preferences.putChar(key, servoSubtrim[motor]);
+  }
+}
+
+void eraseSubtrim() {
+  preferences.clear();
+  for (int i = 0; i < 8; i++) servoSubtrim[i] = 0;
+  Serial.println("All subtrim values erased and reset to 0");
+}
+
 void setServoAngle(uint8_t channel, int angle) { 
   if (channel < 8) {
     int adjustedAngle = constrain(angle + servoSubtrim[channel], 0, 180);
