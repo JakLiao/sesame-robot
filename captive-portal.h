@@ -56,6 +56,61 @@ const char index_html[] PROGMEM = R"rawliteral(
       color: #ff6b6b;
       font-weight: bold;
     }
+    .queue-progress {
+      width: 100%;
+      height: 4px;
+      background: #333;
+      border-radius: 2px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+    .queue-progress-bar {
+      height: 100%;
+      background: #2ecc71;
+      transition: width 0.2s, background 0.2s;
+      border-radius: 2px;
+    }
+    .queue-progress-bar.warning {
+      background: #f39c12;
+    }
+    .queue-progress-bar.full {
+      background: #e74c3c;
+      animation: pulse 0.5s infinite alternate;
+    }
+    @keyframes pulse {
+      from { opacity: 1; }
+      to { opacity: 0.5; }
+    }
+    
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: rgba(0,0,0,0.9);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 1000;
+      opacity: 0;
+      transition: transform 0.3s, opacity 0.3s;
+      pointer-events: none;
+      border: 1px solid #555;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    .toast.error {
+      border-color: #e74c3c;
+      background: rgba(231, 76, 60, 0.9);
+    }
+    .toast.warning {
+      border-color: #f39c12;
+      background: rgba(243, 156, 18, 0.9);
+    }
     
     /* Section Containers */
     .sections-container {
@@ -184,9 +239,6 @@ const char index_html[] PROGMEM = R"rawliteral(
       display: block;
     }
     
-    .motor-controls {
-      margin-top: 10px;
-    }
     .motor-slider {
       margin: 15px 0;
     }
@@ -231,6 +283,36 @@ const char index_html[] PROGMEM = R"rawliteral(
     .motor-slider input[type="range"]:disabled::-moz-range-thumb {
       background: #666;
       cursor: not-allowed;
+    }
+    .motor-slider input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.3);
+      box-shadow: 0 0 12px var(--content-color-glow);
+    }
+    .motor-slider input[type="range"]:active::-moz-range-thumb {
+      transform: scale(1.3);
+      box-shadow: 0 0 12px var(--content-color-glow);
+    }
+    
+    /* Motor Controls Lock Overlay */
+    .motor-controls {
+      margin-top: 10px;
+      position: relative;
+    }
+    .lock-overlay {
+      display: none;
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7);
+      border-radius: 10px;
+      justify-content: center;
+      align-items: center;
+      color: #ff6b6b;
+      font-size: 13px;
+      font-weight: 500;
+      z-index: 5;
+    }
+    .lock-overlay.active {
+      display: flex;
     }
     
     /* Gamepad Status */
@@ -364,6 +446,7 @@ const char index_html[] PROGMEM = R"rawliteral(
 <body>
   <h2>Sesame Controller</h2>
   <div class="command-queue" id="queueStatus">Command Queue: 0/3</div>
+  <div class="queue-progress"><div class="queue-progress-bar" id="queueBar" style="width: 0%"></div></div>
   
   <div class="sections-container">
     <div class="section-column">
@@ -473,7 +556,8 @@ const char index_html[] PROGMEM = R"rawliteral(
       <div class="lock-indicator" id="lockIndicator">Locked during animations</div>
       
       <div class="settings-section">
-        <div class="motor-controls">
+        <div class="motor-controls" style="position: relative;">
+          <div class="lock-overlay" id="lockOverlay">动画播放中，请稍候...</div>
           <div class="motor-slider">
             <label><span>S0 R1</span><span id="m1val">90&deg;</span></label>
             <input type="range" id="motor1" min="0" max="180" value="90" oninput="updateMotor(1, this.value)">
@@ -518,6 +602,8 @@ const char index_html[] PROGMEM = R"rawliteral(
 let commandQueue = 0;
 const MAX_COMMANDS = 3;
 let motorsLocked = false;
+let settingsListenersBound = false;
+let motorDebounceTimers = {};
 
 // Load theme on page load
 document.addEventListener('DOMContentLoaded', () => {
@@ -557,13 +643,30 @@ function hexToRgb(hex) {
   } : null;
 }
 
+function showToast(msg, type = 'normal', duration = 2000) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast' + (type !== 'normal' ? ' ' + type : '');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), duration);
+}
+
 function updateQueueStatus() {
   const queueEl = document.getElementById('queueStatus');
+  const barEl = document.getElementById('queueBar');
+  const pct = (commandQueue / MAX_COMMANDS) * 100;
+  
   queueEl.textContent = `Command Queue: ${commandQueue}/${MAX_COMMANDS}`;
+  barEl.style.width = pct + '%';
+  
+  queueEl.classList.remove('full');
+  barEl.classList.remove('warning', 'full');
+  
   if (commandQueue >= MAX_COMMANDS) {
     queueEl.classList.add('full');
-  } else {
-    queueEl.classList.remove('full');
+    barEl.classList.add('full');
+  } else if (commandQueue >= 2) {
+    barEl.classList.add('warning');
   }
 }
 
@@ -585,6 +688,7 @@ function incrementQueue() {
 function lockMotors(duration = 3000) {
   motorsLocked = true;
   document.getElementById('lockIndicator').classList.add('active');
+  document.getElementById('lockOverlay').classList.add('active');
   for (let i = 1; i <= 8; i++) {
     const slider = document.getElementById('motor' + i);
     if (slider) slider.disabled = true;
@@ -592,6 +696,7 @@ function lockMotors(duration = 3000) {
   setTimeout(() => {
     motorsLocked = false;
     document.getElementById('lockIndicator').classList.remove('active');
+    document.getElementById('lockOverlay').classList.remove('active');
     for (let i = 1; i <= 8; i++) {
       const slider = document.getElementById('motor' + i);
       if (slider) slider.disabled = false;
@@ -600,30 +705,49 @@ function lockMotors(duration = 3000) {
 }
 
 function move(dir) { 
-  if (!canSendCommand()) return;
+  if (!canSendCommand()) {
+    showToast('命令队列已满', 'error');
+    return;
+  }
   incrementQueue();
-  fetch('/cmd?go=' + dir).catch(console.log); 
+  fetch('/cmd?go=' + dir).catch(() => showToast('移动命令失败', 'error')); 
 }
 
 function stop() { 
   commandQueue = 0;
   updateQueueStatus();
-  fetch('/cmd?stop=1').catch(console.log); 
+  fetch('/cmd?stop=1').catch(() => showToast('停止命令失败', 'error')); 
 }
 
 function pose(name) { 
-  if (!canSendCommand()) return;
+  if (!canSendCommand()) {
+    showToast('命令队列已满', 'error');
+    return;
+  }
   incrementQueue();
   lockMotors(3000);
-  fetch('/cmd?pose=' + name).catch(console.log); 
+  fetch('/cmd?pose=' + name).catch(() => showToast('姿势命令失败', 'error')); 
 }
 
 function updateMotor(motorNum, value) {
-  if (motorsLocked) return;
+  if (motorsLocked) {
+    showToast('动画播放中，电机已锁定', 'warning');
+    return;
+  }
+  
   document.getElementById('m' + motorNum + 'val').textContent = value + '\u00B0';
-  if (!canSendCommand()) return;
-  incrementQueue();
-  fetch('/cmd?motor=' + motorNum + '&value=' + value).catch(console.log);
+  
+  clearTimeout(motorDebounceTimers[motorNum]);
+  motorDebounceTimers[motorNum] = setTimeout(() => {
+    if (!canSendCommand()) {
+      showToast('命令队列已满，请稍候', 'error');
+      return;
+    }
+    incrementQueue();
+    fetch('/cmd?motor=' + motorNum + '&value=' + value).catch(() => {
+      showToast('电机控制失败', 'error');
+    });
+  }, 150);
 }
 
 function openSettings() {
@@ -667,20 +791,22 @@ function openSettings() {
     document.getElementById('settingsPanel').style.display = 'block';
   });
   
-  // Add event listener for theme color change
-  document.getElementById('themeColor').addEventListener('change', function() {
-    const customColorInput = document.getElementById('customColor');
-    if (this.value === 'custom') {
-      customColorInput.style.display = 'block';
-    } else {
-      customColorInput.style.display = 'none';
+  // Bind theme listeners only once
+  if (!settingsListenersBound) {
+    settingsListenersBound = true;
+    document.getElementById('themeColor').addEventListener('change', function() {
+      const customColorInput = document.getElementById('customColor');
+      if (this.value === 'custom') {
+        customColorInput.style.display = 'block';
+      } else {
+        customColorInput.style.display = 'none';
+        applyTheme(this.value);
+      }
+    });
+    document.getElementById('customColor').addEventListener('input', function() {
       applyTheme(this.value);
-    }
-  });
-  
-  document.getElementById('customColor').addEventListener('input', function() {
-    applyTheme(this.value);
-  });
+    });
+  }
 }
 
 function closeSettings() { 
@@ -846,6 +972,7 @@ if (navigator.getGamepads) {
   }, 1000);
 }
 </script>
+<div id="toast" class="toast"></div>
 </body>
 </html>
 )rawliteral";
