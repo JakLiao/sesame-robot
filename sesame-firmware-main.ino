@@ -50,7 +50,7 @@ WebServer server(80);
 Preferences preferences;
 
 // Global state for animations
-String currentCommand = "";
+char currentCommand[16] = {0};
 String currentFaceName = "default";
 const unsigned char* const* currentFaceFrames = nullptr;
 uint8_t currentFaceFrameCount = 0;
@@ -203,19 +203,21 @@ void handleRoot() {
 void handleCommandWeb() {
   // We send 200 OK immediately so the web browser doesn't hang waiting for animation to finish
   if (server.hasArg("pose")) {
-    currentCommand = server.arg("pose");
+    strncpy(currentCommand, server.arg("pose").c_str(), 15);
+    currentCommand[15] = '\0';
     recordInput();
     exitIdle();
     server.send(200, "text/plain", "OK"); 
   } 
   else if (server.hasArg("go")) {
-    currentCommand = server.arg("go");
+    strncpy(currentCommand, server.arg("go").c_str(), 15);
+    currentCommand[15] = '\0';
     recordInput();
     exitIdle();
     server.send(200, "text/plain", "OK");
   } 
   else if (server.hasArg("stop")) {
-    currentCommand = "";
+    currentCommand[0] = '\0';
     recordInput();
     server.send(200, "text/plain", "OK");
   }
@@ -261,7 +263,7 @@ void handleSetSettings() {
 // API endpoint for network clients to get robot status
 void handleGetStatus() {
   String json = "{";
-  json += "\"currentCommand\":\"" + currentCommand + "\",";
+  json += "\"currentCommand\":\"" + String(currentCommand) + "\",";
   json += "\"currentFace\":\"" + currentFaceName + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
   json += "\"apIP\":\"" + WiFi.softAPIP().toString() + "\"";
@@ -348,11 +350,12 @@ void handleApiCommand() {
   
   // Execute command
   if (command == "stop") {
-    currentCommand = "";
+    currentCommand[0] = '\0';
     recordInput();
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command stopped\"}");
   } else {
-    currentCommand = command;
+    strncpy(currentCommand, command.c_str(), 15);
+    currentCommand[15] = '\0';
     recordInput();
     exitIdle();
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command executed\"}");
@@ -496,27 +499,29 @@ void loop() {
   updateIdleBlink();
   updateWifiInfoScroll();
 
-  if (currentCommand != "") {
-    String cmd = currentCommand;
-    if (cmd == "forward") runWalkPose();
-    else if (cmd == "backward") runWalkBackward();
-    else if (cmd == "left") runTurnLeft();
-    else if (cmd == "right") runTurnRight();
-    else if (cmd == "rest") { runRestPose(); if (currentCommand == "rest") currentCommand = ""; }
-    else if (cmd == "stand") { runStandPose(1); if (currentCommand == "stand") currentCommand = ""; }
-    else if (cmd == "wave") runWavePose();
-    else if (cmd == "dance") runDancePose();
-    else if (cmd == "swim") runSwimPose();
-    else if (cmd == "point") runPointPose();
-    else if (cmd == "pushup") runPushupPose();
-    else if (cmd == "bow") runBowPose();
-    else if (cmd == "cute") runCutePose();
-    else if (cmd == "freaky") runFreakyPose();
-    else if (cmd == "worm") runWormPose();
-    else if (cmd == "shake") runShakePose();
-    else if (cmd == "shrug") runShrugPose();
-    else if (cmd == "dead") runDeadPose();
-    else if (cmd == "crab") runCrabPose();
+  if (currentCommand[0] != '\0') {
+    char cmd[16];
+    strncpy(cmd, currentCommand, 15);
+    cmd[15] = '\0';
+    if (strcmp(cmd, "forward") == 0) runWalkPose();
+    else if (strcmp(cmd, "backward") == 0) runWalkBackward();
+    else if (strcmp(cmd, "left") == 0) runTurnLeft();
+    else if (strcmp(cmd, "right") == 0) runTurnRight();
+    else if (strcmp(cmd, "rest") == 0) { runRestPose(); if (strcmp(currentCommand, "rest") == 0) currentCommand[0] = '\0'; }
+    else if (strcmp(cmd, "stand") == 0) { runStandPose(1); if (strcmp(currentCommand, "stand") == 0) currentCommand[0] = '\0'; }
+    else if (strcmp(cmd, "wave") == 0) runWavePose();
+    else if (strcmp(cmd, "dance") == 0) runDancePose();
+    else if (strcmp(cmd, "swim") == 0) runSwimPose();
+    else if (strcmp(cmd, "point") == 0) runPointPose();
+    else if (strcmp(cmd, "pushup") == 0) runPushupPose();
+    else if (strcmp(cmd, "bow") == 0) runBowPose();
+    else if (strcmp(cmd, "cute") == 0) runCutePose();
+    else if (strcmp(cmd, "freaky") == 0) runFreakyPose();
+    else if (strcmp(cmd, "worm") == 0) runWormPose();
+    else if (strcmp(cmd, "shake") == 0) runShakePose();
+    else if (strcmp(cmd, "shrug") == 0) runShrugPose();
+    else if (strcmp(cmd, "dead") == 0) runDeadPose();
+    else if (strcmp(cmd, "crab") == 0) runCrabPose();
   }
   
   // Serial CLI for debugging (can be used to diagnose servo position issues and wiring)
@@ -529,25 +534,25 @@ void loop() {
         command_buffer[buffer_pos] = '\0';
         int motorNum, angle;
         recordInput();
-        if(strcmp(command_buffer, "run walk") == 0 || strcmp(command_buffer, "rn wf") == 0) { currentCommand = "forward"; runWalkPose(); currentCommand = ""; }
-        else if(strcmp(command_buffer, "rn wb") == 0) { currentCommand = "backward"; runWalkBackward(); currentCommand = ""; }
-        else if(strcmp(command_buffer, "rn tl") == 0) { currentCommand = "left"; runTurnLeft(); currentCommand = ""; }
-        else if(strcmp(command_buffer, "rn tr") == 0) { currentCommand = "right"; runTurnRight(); currentCommand = ""; }
+        if(strcmp(command_buffer, "run walk") == 0 || strcmp(command_buffer, "rn wf") == 0) { strncpy(currentCommand, "forward", 15); currentCommand[15] = '\0'; runWalkPose(); currentCommand[0] = '\0'; }
+        else if(strcmp(command_buffer, "rn wb") == 0) { strncpy(currentCommand, "backward", 15); currentCommand[15] = '\0'; runWalkBackward(); currentCommand[0] = '\0'; }
+        else if(strcmp(command_buffer, "rn tl") == 0) { strncpy(currentCommand, "left", 15); currentCommand[15] = '\0'; runTurnLeft(); currentCommand[0] = '\0'; }
+        else if(strcmp(command_buffer, "rn tr") == 0) { strncpy(currentCommand, "right", 15); currentCommand[15] = '\0'; runTurnRight(); currentCommand[0] = '\0'; }
         else if(strcmp(command_buffer, "run rest") == 0 || strcmp(command_buffer, "rn rs") == 0) runRestPose();
         else if(strcmp(command_buffer, "run stand") == 0 || strcmp(command_buffer, "rn st") == 0) runStandPose(1);
-        else if(strcmp(command_buffer, "rn wv") == 0) { currentCommand = "wave"; runWavePose(); }
-        else if(strcmp(command_buffer, "rn dn") == 0) { currentCommand = "dance"; runDancePose(); }
-        else if(strcmp(command_buffer, "rn sw") == 0) { currentCommand = "swim"; runSwimPose(); }
-        else if(strcmp(command_buffer, "rn pt") == 0) { currentCommand = "point"; runPointPose(); }
-        else if(strcmp(command_buffer, "rn pu") == 0) { currentCommand = "pushup"; runPushupPose(); }
-        else if(strcmp(command_buffer, "rn bw") == 0) { currentCommand = "bow"; runBowPose(); }
-        else if(strcmp(command_buffer, "rn ct") == 0) { currentCommand = "cute"; runCutePose(); }
-        else if(strcmp(command_buffer, "rn fk") == 0) { currentCommand = "freaky"; runFreakyPose(); }
-        else if(strcmp(command_buffer, "rn wm") == 0) { currentCommand = "worm"; runWormPose(); }
-        else if(strcmp(command_buffer, "rn sk") == 0) { currentCommand = "shake"; runShakePose(); }
-        else if(strcmp(command_buffer, "rn sg") == 0) { currentCommand = "shrug"; runShrugPose(); }
-        else if(strcmp(command_buffer, "rn dd") == 0) { currentCommand = "dead"; runDeadPose(); }
-        else if(strcmp(command_buffer, "rn cb") == 0) { currentCommand = "crab"; runCrabPose(); }
+        else if(strcmp(command_buffer, "rn wv") == 0) { strncpy(currentCommand, "wave", 15); currentCommand[15] = '\0'; runWavePose(); }
+        else if(strcmp(command_buffer, "rn dn") == 0) { strncpy(currentCommand, "dance", 15); currentCommand[15] = '\0'; runDancePose(); }
+        else if(strcmp(command_buffer, "rn sw") == 0) { strncpy(currentCommand, "swim", 15); currentCommand[15] = '\0'; runSwimPose(); }
+        else if(strcmp(command_buffer, "rn pt") == 0) { strncpy(currentCommand, "point", 15); currentCommand[15] = '\0'; runPointPose(); }
+        else if(strcmp(command_buffer, "rn pu") == 0) { strncpy(currentCommand, "pushup", 15); currentCommand[15] = '\0'; runPushupPose(); }
+        else if(strcmp(command_buffer, "rn bw") == 0) { strncpy(currentCommand, "bow", 15); currentCommand[15] = '\0'; runBowPose(); }
+        else if(strcmp(command_buffer, "rn ct") == 0) { strncpy(currentCommand, "cute", 15); currentCommand[15] = '\0'; runCutePose(); }
+        else if(strcmp(command_buffer, "rn fk") == 0) { strncpy(currentCommand, "freaky", 15); currentCommand[15] = '\0'; runFreakyPose(); }
+        else if(strcmp(command_buffer, "rn wm") == 0) { strncpy(currentCommand, "worm", 15); currentCommand[15] = '\0'; runWormPose(); }
+        else if(strcmp(command_buffer, "rn sk") == 0) { strncpy(currentCommand, "shake", 15); currentCommand[15] = '\0'; runShakePose(); }
+        else if(strcmp(command_buffer, "rn sg") == 0) { strncpy(currentCommand, "shrug", 15); currentCommand[15] = '\0'; runShrugPose(); }
+        else if(strcmp(command_buffer, "rn dd") == 0) { strncpy(currentCommand, "dead", 15); currentCommand[15] = '\0'; runDeadPose(); }
+        else if(strcmp(command_buffer, "rn cb") == 0) { strncpy(currentCommand, "crab", 15); currentCommand[15] = '\0'; runCrabPose(); }
         else if (strcmp(command_buffer, "subtrim") == 0) {
           Serial.println("Subtrim values:");
           for (int i = 0; i < 8; i++) {
@@ -799,7 +804,7 @@ bool pressingCheck(String cmd, int ms) {
     server.handleClient();
     dnsServer.processNextRequest();
     updateAnimatedFace();
-    if (currentCommand != cmd) {
+    if (strcmp(currentCommand, cmd.c_str()) != 0) {
       runStandPose(1);
       return false;
     }
