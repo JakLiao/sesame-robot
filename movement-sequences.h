@@ -13,17 +13,17 @@ enum ServoName : uint8_t {
   L4 = 7
 };
 
-const String ServoNames[]={"R1","R2","L1","L2","R4","R3","L3","L4"};
+const char* const ServoNames[] = {"R1","R2","L1","L2","R4","R3","L3","L4"};
 
-inline int servoNameToIndex(const String& servo) {
-  if (servo == "L1") return L1;
-  if (servo == "L2") return L2;
-  if (servo == "L3") return L3;
-  if (servo == "L4") return L4;
-  if (servo == "R1") return R1;
-  if (servo == "R2") return R2;
-  if (servo == "R3") return R3;
-  if (servo == "R4") return R4;
+inline int servoNameToIndex(const char* servo) {
+  if (strcmp(servo, "L1") == 0) return L1;
+  if (strcmp(servo, "L2") == 0) return L2;
+  if (strcmp(servo, "L3") == 0) return L3;
+  if (strcmp(servo, "L4") == 0) return L4;
+  if (strcmp(servo, "R1") == 0) return R1;
+  if (strcmp(servo, "R2") == 0) return R2;
+  if (strcmp(servo, "R3") == 0) return R3;
+  if (strcmp(servo, "R4") == 0) return R4;
   return -1;
 }
 
@@ -39,9 +39,9 @@ extern int walkCycles;
 extern char currentCommand[16];
 
 extern void setServoAngle(uint8_t channel, int angle);
-extern void setFace(const String& faceName);
+extern void setFace(const char* faceName);
 extern void setFaceMode(FaceAnimMode mode);
-extern void setFaceWithMode(const String& faceName, FaceAnimMode mode);
+extern void setFaceWithMode(const char* faceName, FaceAnimMode mode);
 extern void delayWithFace(unsigned long ms);
 extern void enterIdle();
 extern bool pressingCheck(String cmd, int ms);

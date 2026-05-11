@@ -51,7 +51,7 @@ Preferences preferences;
 
 // Global state for animations
 char currentCommand[16] = {0};
-String currentFaceName = "default";
+const char* currentFaceName = "default";
 const unsigned char* const* currentFaceFrames = nullptr;
 uint8_t currentFaceFrameCount = 0;
 uint8_t currentFaceFrameIndex = 0;
@@ -179,15 +179,15 @@ const FaceFpsEntry faceFpsEntries[] = {
 // Prototypes
 void setServoAngle(uint8_t channel, int angle);
 void updateFaceBitmap(const unsigned char* bitmap);
-void setFace(const String& faceName);
+void setFace(const char* faceName);
 void setFaceMode(FaceAnimMode mode);
-void setFaceWithMode(const String& faceName, FaceAnimMode mode);
+void setFaceWithMode(const char* faceName, FaceAnimMode mode);
 void updateAnimatedFace();
 void delayWithFace(unsigned long ms);
 void enterIdle();
 void exitIdle();
 void updateIdleBlink();
-int getFaceFpsForName(const String& faceName);
+int getFaceFpsForName(const char* faceName);
 bool pressingCheck(String cmd, int ms);
 void handleGetSettings();
 void handleSetSettings();
@@ -223,7 +223,7 @@ void handleCommandWeb() {
   }
   else if (server.hasArg("motor") && server.hasArg("value")) {
     int motorNum = server.arg("motor").toInt();
-    int servoIdx = servoNameToIndex(server.arg("motor"));
+    int servoIdx = servoNameToIndex(server.arg("motor").c_str());
     int angle = server.arg("value").toInt();
     if (motorNum >= 1 && motorNum <= 8 && angle >= 0 && angle <= 180) {
       setServoAngle(motorNum - 1, angle); // Convert 1-based to 0-based index
@@ -264,7 +264,7 @@ void handleSetSettings() {
 void handleGetStatus() {
   String json = "{";
   json += "\"currentCommand\":\"" + String(currentCommand) + "\",";
-  json += "\"currentFace\":\"" + currentFaceName + "\",";
+  json += "\"currentFace\":\"" + String(currentFaceName) + "\",";
   json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
   json += "\"apIP\":\"" + WiFi.softAPIP().toString() + "\"";
   if (networkConnected) {
@@ -295,49 +295,51 @@ void handleApiCommand() {
   // If we have a face but no command field, it's face-only
   bool faceOnly = (faceOnlyStart > 0 && body.indexOf("\"command\":") == -1 && body.indexOf("\"command\": ") == -1);
   
-  String command = "";
-  String face = "";
-  
+  char command[32] = {0};
+  char face[32] = {0};
+
   // Parse face
   if (faceOnlyStart > 0) {
     faceOnlyStart = body.indexOf("\"", faceOnlyStart + 6) + 1;
     int faceEnd = body.indexOf("\"", faceOnlyStart);
     if (faceEnd > faceOnlyStart) {
-      face = body.substring(faceOnlyStart, faceEnd);
+      strncpy(face, body.substring(faceOnlyStart, faceEnd).c_str(), 31);
+      face[31] = '\0';
       Serial.print("Parsed face: ");
       Serial.println(face);
     }
   }
-  
+
   // Parse command (if not face-only)
   if (!faceOnly) {
     int cmdStart = body.indexOf("\"command\":\"");
     if (cmdStart == -1) {
       cmdStart = body.indexOf("\"command\": \"");
     }
-    
+
     if (cmdStart == -1) {
       Serial.println("Error: command field not found");
       server.send(400, "application/json", "{\"error\":\"Missing command field\"}");
       return;
     }
-    
+
     cmdStart = body.indexOf("\"", cmdStart + 10) + 1;
     int cmdEnd = body.indexOf("\"", cmdStart);
-    
+
     if (cmdEnd <= cmdStart) {
       Serial.println("Error: invalid command format");
       server.send(400, "application/json", "{\"error\":\"Invalid command format\"}");
       return;
     }
-    
-    command = body.substring(cmdStart, cmdEnd);
+
+    strncpy(command, body.substring(cmdStart, cmdEnd).c_str(), 31);
+    command[31] = '\0';
     Serial.print("Parsed command: ");
     Serial.println(command);
   }
-  
+
   // Set face if provided
-  if (face.length() > 0) {
+  if (face[0] != '\0') {
     setFace(face);
   }
   
@@ -349,12 +351,12 @@ void handleApiCommand() {
   }
   
   // Execute command
-  if (command == "stop") {
+  if (strcmp(command, "stop") == 0) {
     currentCommand[0] = '\0';
     recordInput();
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command stopped\"}");
   } else {
-    strncpy(currentCommand, command.c_str(), 15);
+    strncpy(currentCommand, command, 15);
     currentCommand[15] = '\0';
     recordInput();
     exitIdle();
@@ -628,8 +630,8 @@ uint8_t countFrames(const unsigned char* const* frames, uint8_t maxFrames) {
   return count;
 }
 
-void setFace(const String& faceName) {
-  if (faceName == currentFaceName && currentFaceFrames != nullptr) return;
+void setFace(const char* faceName) {
+  if (strcmp(faceName, currentFaceName) == 0 && currentFaceFrames != nullptr) return;
 
   currentFaceName = faceName;
   currentFaceFrameIndex = 0;
@@ -642,7 +644,7 @@ void setFace(const String& faceName) {
   currentFaceFrameCount = countFrames(face_defualt_frames, MAX_FACE_FRAMES);
 
   for (size_t i = 0; i < (sizeof(faceEntries) / sizeof(faceEntries[0])); i++) {
-    if (faceName.equalsIgnoreCase(faceEntries[i].name)) {
+    if (strcasecmp(faceName, faceEntries[i].name) == 0) {
       currentFaceFrames = faceEntries[i].frames;
       currentFaceFrameCount = countFrames(faceEntries[i].frames, faceEntries[i].maxFrames);
       break;
@@ -667,14 +669,14 @@ void setFaceMode(FaceAnimMode mode) {
   faceAnimFinished = false;
 }
 
-void setFaceWithMode(const String& faceName, FaceAnimMode mode) {
+void setFaceWithMode(const char* faceName, FaceAnimMode mode) {
   setFaceMode(mode);
   setFace(faceName);
 }
 
-int getFaceFpsForName(const String& faceName) {
+int getFaceFpsForName(const char* faceName) {
   for (size_t i = 0; i < (sizeof(faceFpsEntries) / sizeof(faceFpsEntries[0])); i++) {
-    if (faceName.equalsIgnoreCase(faceFpsEntries[i].name)) {
+    if (strcasecmp(faceName, faceFpsEntries[i].name) == 0) {
       return faceFpsEntries[i].fps;
     }
   }
