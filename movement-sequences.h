@@ -36,7 +36,7 @@ enum FaceAnimMode : uint8_t {
 // External globals and helpers used by movement/pose sequences
 extern int frameDelay;
 extern int walkCycles;
-extern char currentCommand[16];
+
 
 extern void setServoAngle(uint8_t channel, int angle);
 extern void setFace(const char* faceName);
@@ -103,8 +103,7 @@ inline void runWavePose() {
     setServoAngle(L3, 180); delayWithFace(300); 
     setServoAngle(L3, 100); delayWithFace(300); 
   } 
-  runStandPose(1); 
-  if (strcmp(currentCommand, "wave") == 0) currentCommand[0] = '\0';
+  runStandPose(1);
 }
 
 inline void runDancePose() { 
@@ -123,8 +122,7 @@ inline void runDancePose() {
     setServoAngle(L3, 65); setServoAngle(L4, 65); 
     delayWithFace(300); 
   } 
-  runStandPose(1); 
-  if (strcmp(currentCommand, "dance") == 0) currentCommand[0] = '\0';
+  runStandPose(1);
 }
 
 inline void runSwimPose() { 
@@ -139,8 +137,7 @@ inline void runSwimPose() {
     setServoAngle(L1, 90); setServoAngle(L2, 90); 
     delayWithFace(400); 
   } 
-  runStandPose(1); 
-  if (strcmp(currentCommand, "swim") == 0) currentCommand[0] = '\0';
+  runStandPose(1);
 }
 
 inline void runPointPose() { 
@@ -150,9 +147,8 @@ inline void runPointPose() {
   setServoAngle(R2, 100); setServoAngle(L4, 180); 
   setServoAngle(L1, 25); setServoAngle(L3, 145);
   setServoAngle(R4, 80); setServoAngle(R3, 170); 
-  delayWithFace(2000); 
-  runStandPose(1); 
-  if (strcmp(currentCommand, "point") == 0) currentCommand[0] = '\0';
+  delayWithFace(2000);
+  runStandPose(1);
 }
 
 inline void runPushupPose() {
@@ -174,7 +170,6 @@ inline void runPushupPose() {
     delayWithFace(500);
   }
   runStandPose(1);
-  if (strcmp(currentCommand, "pushup") == 0) currentCommand[0] = '\0';
 }
 
 inline void runBowPose() {
@@ -195,7 +190,6 @@ inline void runBowPose() {
   setServoAngle(R3, 90);
   delayWithFace(3000);
   runStandPose(1);
-  if (strcmp(currentCommand, "bow") == 0) currentCommand[0] = '\0';
 }
 
 inline void runCutePose() {
@@ -222,7 +216,6 @@ inline void runCutePose() {
     delayWithFace(300);
   }
   runStandPose(1);
-  if (strcmp(currentCommand, "cute") == 0) currentCommand[0] = '\0';
 }
 
 inline void runFreakyPose() {
@@ -244,7 +237,6 @@ inline void runFreakyPose() {
     delayWithFace(400);
   }
   runStandPose(1);
-  if (strcmp(currentCommand, "freaky") == 0) currentCommand[0] = '\0';
 }
 
 inline void runWormPose() {
@@ -262,7 +254,6 @@ inline void runWormPose() {
     delayWithFace(300);
   }
   runStandPose(1);
-  if (strcmp(currentCommand, "worm") == 0) currentCommand[0] = '\0';
 }
 
 inline void runShakePose() {
@@ -280,7 +271,6 @@ inline void runShakePose() {
     delayWithFace(300);
   }
   runStandPose(1);
-  if (strcmp(currentCommand, "shake") == 0) currentCommand[0] = '\0';
 }
 
 inline void runShrugPose() {
@@ -294,7 +284,6 @@ inline void runShrugPose() {
   setServoAngle(R3, 0); setServoAngle(R4, 180); setServoAngle(L3, 180); setServoAngle(L4, 0);
   delayWithFace(1500);
   runStandPose(1);
-  if (strcmp(currentCommand, "shrug") == 0) currentCommand[0] = '\0';
 }
 
 inline void runDeadPose() {
@@ -303,7 +292,6 @@ inline void runDeadPose() {
   setFaceWithMode("rest", FACE_ANIM_BOOMERANG);
   delayWithFace(200);
   setServoAngle(R3, 90); setServoAngle(R4, 90); setServoAngle(L3, 90); setServoAngle(L4, 90);
-  if (strcmp(currentCommand, "dead") == 0) currentCommand[0] = '\0';
 }
 
 inline void runCrabPose() {
@@ -320,7 +308,6 @@ inline void runCrabPose() {
     delayWithFace(300);
   }
   runStandPose(1);
-  if (strcmp(currentCommand, "crab") == 0) currentCommand[0] = '\0';
 }
 
 // --- MOVEMENT ANIMATIONS ---
@@ -442,5 +429,4 @@ inline void runRightFrontKickPose() {
   delayWithFace(200);
   runStandPose(1);
   setFaceWithMode("stand", FACE_ANIM_ONCE);
-  if (strcmp(currentCommand, "kick") == 0) currentCommand[0] = '\0';
 }

@@ -10,6 +10,7 @@
 #include "face-bitmaps.h"
 #include "movement-sequences.h"
 #include "captive-portal.h"
+#include "command-queue.h"
 #include <strings.h>  // strcasecmp (POSIX, not in standard C)
 
 // --- Access Point Configuration ---
@@ -51,7 +52,6 @@ WebServer server(80);
 Preferences preferences;
 
 // Global state for animations
-char currentCommand[16] = {0};
 const char* currentFaceName = "default";
 const unsigned char* const* currentFaceFrames = nullptr;
 uint8_t currentFaceFrameCount = 0;
@@ -207,23 +207,28 @@ void handleRoot() {
 }
 
 void handleCommandWeb() {
-  // We send 200 OK immediately so the web browser doesn't hang waiting for animation to finish
   if (server.hasArg("pose")) {
-    strncpy(currentCommand, server.arg("pose").c_str(), 15);
-    currentCommand[15] = '\0';
-    recordInput();
-    exitIdle();
-    server.send(200, "text/plain", "OK"); 
-  } 
+    const char* cmd = server.arg("pose").c_str();
+    if (enqueueCommand(cmd)) {
+      recordInput();
+      exitIdle();
+      server.send(200, "text/plain", "OK");
+    } else {
+      server.send(200, "text/plain", "queue_full");
+    }
+  }
   else if (server.hasArg("go")) {
-    strncpy(currentCommand, server.arg("go").c_str(), 15);
-    currentCommand[15] = '\0';
-    recordInput();
-    exitIdle();
-    server.send(200, "text/plain", "OK");
-  } 
+    const char* cmd = server.arg("go").c_str();
+    if (enqueueCommand(cmd)) {
+      recordInput();
+      exitIdle();
+      server.send(200, "text/plain", "OK");
+    } else {
+      server.send(200, "text/plain", "queue_full");
+    }
+  }
   else if (server.hasArg("stop")) {
-    currentCommand[0] = '\0';
+    clearCommandQueue();
     recordInput();
     server.send(200, "text/plain", "OK");
   }
@@ -269,20 +274,24 @@ void handleGetStatus() {
   char json[256];
   char apIPStr[16];
   char networkIPStr[16];
-  
+  char currentCmd[16] = "";
+  peekQueue(currentCmd);
+
   IPAddress apIP = WiFi.softAPIP();
   snprintf(apIPStr, sizeof(apIPStr), "%d.%d.%d.%d", apIP[0], apIP[1], apIP[2], apIP[3]);
-  
+
   if (networkConnected) {
-    snprintf(networkIPStr, sizeof(networkIPStr), "%d.%d.%d.%d", 
+    snprintf(networkIPStr, sizeof(networkIPStr), "%d.%d.%d.%d",
              networkIP[0], networkIP[1], networkIP[2], networkIP[3]);
     snprintf(json, sizeof(json),
-             "{\"currentCommand\":\"%s\",\"currentFace\":\"%s\",\"networkConnected\":%s,\"apIP\":\"%s\",\"networkIP\":\"%s\"}",
-             currentCommand, currentFaceName, networkConnected ? "true" : "false", apIPStr, networkIPStr);
+             "{\"currentCommand\":\"%s\",\"currentFace\":\"%s\",\"networkConnected\":%s,\"apIP\":\"%s\",\"networkIP\":\"%s\",\"queueCount\":%d,\"queueFull\":%s}",
+             currentCmd, currentFaceName, networkConnected ? "true" : "false", apIPStr, networkIPStr,
+             getQueueCount(), isQueueFull() ? "true" : "false");
   } else {
     snprintf(json, sizeof(json),
-             "{\"currentCommand\":\"%s\",\"currentFace\":\"%s\",\"networkConnected\":%s,\"apIP\":\"%s\"}",
-             currentCommand, currentFaceName, networkConnected ? "true" : "false", apIPStr);
+             "{\"currentCommand\":\"%s\",\"currentFace\":\"%s\",\"networkConnected\":%s,\"apIP\":\"%s\",\"queueCount\":%d,\"queueFull\":%s}",
+             currentCmd, currentFaceName, networkConnected ? "true" : "false", apIPStr,
+             getQueueCount(), isQueueFull() ? "true" : "false");
   }
   server.send(200, "application/json", json);
 }
@@ -316,8 +325,7 @@ void handleApiCommand() {
     faceOnlyStart = body.indexOf("\"", faceOnlyStart + 6) + 1;
     int faceEnd = body.indexOf("\"", faceOnlyStart);
     if (faceEnd > faceOnlyStart) {
-      strncpy(face, body.substring(faceOnlyStart, faceEnd).c_str(), 31);
-      face[31] = '\0';
+      snprintf(face, sizeof(face), "%s", body.substring(faceOnlyStart, faceEnd).c_str());
       Serial.print("Parsed face: ");
       Serial.println(face);
     }
@@ -345,8 +353,7 @@ void handleApiCommand() {
       return;
     }
 
-    strncpy(command, body.substring(cmdStart, cmdEnd).c_str(), 31);
-    command[31] = '\0';
+    snprintf(command, sizeof(command), "%s", body.substring(cmdStart, cmdEnd).c_str());
     Serial.print("Parsed command: ");
     Serial.println(command);
   }
@@ -365,20 +372,23 @@ void handleApiCommand() {
   
   // Execute command
   if (strcmp(command, "stop") == 0) {
-    currentCommand[0] = '\0';
+    clearCommandQueue();
     recordInput();
     server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command stopped\"}");
   } else {
-    strncpy(currentCommand, command, 15);
-    currentCommand[15] = '\0';
-    recordInput();
-    exitIdle();
-    server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command executed\"}");
+    if (enqueueCommand(command)) {
+      recordInput();
+      exitIdle();
+      server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Command executed\"}");
+    } else {
+      server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Queue full\"}");
+    }
   }
 }
 
 void setup() {
   Serial.begin(115200);
+  initCommandQueue();
   randomSeed(micros());
   
   // I2C Init for ESP32
@@ -525,16 +535,14 @@ void loop() {
   checkWiFiConnection();
   checkMovementTimeout();
 
-  if (currentCommand[0] != '\0') {
-    char cmd[16];
-    strncpy(cmd, currentCommand, 15);
-    cmd[15] = '\0';
+  char cmd[16];
+  if (dequeueCommand(cmd)) {
     if (strcmp(cmd, "forward") == 0) { runWalkPose(); resetMovementTimer(); }
     else if (strcmp(cmd, "backward") == 0) { runWalkBackward(); resetMovementTimer(); }
     else if (strcmp(cmd, "left") == 0) { runTurnLeft(); resetMovementTimer(); }
     else if (strcmp(cmd, "right") == 0) { runTurnRight(); resetMovementTimer(); }
-    else if (strcmp(cmd, "rest") == 0) { runRestPose(); if (strcmp(currentCommand, "rest") == 0) { currentCommand[0] = '\0'; resetMovementTimer(); } }
-    else if (strcmp(cmd, "stand") == 0) { runStandPose(1); if (strcmp(currentCommand, "stand") == 0) { currentCommand[0] = '\0'; resetMovementTimer(); } }
+    else if (strcmp(cmd, "rest") == 0) { runRestPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "stand") == 0) { runStandPose(1); resetMovementTimer(); }
     else if (strcmp(cmd, "wave") == 0) { runWavePose(); resetMovementTimer(); }
     else if (strcmp(cmd, "dance") == 0) { runDancePose(); resetMovementTimer(); }
     else if (strcmp(cmd, "swim") == 0) { runSwimPose(); resetMovementTimer(); }
@@ -561,26 +569,26 @@ void loop() {
         command_buffer[buffer_pos] = '\0';
         int motorNum, angle;
         recordInput();
-        if(strcmp(command_buffer, "run walk") == 0 || strcmp(command_buffer, "rn wf") == 0) { strncpy(currentCommand, "forward", 15); currentCommand[15] = '\0'; runWalkPose(); currentCommand[0] = '\0'; }
-        else if(strcmp(command_buffer, "rn wb") == 0) { strncpy(currentCommand, "backward", 15); currentCommand[15] = '\0'; runWalkBackward(); currentCommand[0] = '\0'; }
-        else if(strcmp(command_buffer, "rn tl") == 0) { strncpy(currentCommand, "left", 15); currentCommand[15] = '\0'; runTurnLeft(); currentCommand[0] = '\0'; }
-        else if(strcmp(command_buffer, "rn tr") == 0) { strncpy(currentCommand, "right", 15); currentCommand[15] = '\0'; runTurnRight(); currentCommand[0] = '\0'; }
-        else if(strcmp(command_buffer, "run rest") == 0 || strcmp(command_buffer, "rn rs") == 0) runRestPose();
-        else if(strcmp(command_buffer, "run stand") == 0 || strcmp(command_buffer, "rn st") == 0) runStandPose(1);
-        else if(strcmp(command_buffer, "rn wv") == 0) { strncpy(currentCommand, "wave", 15); currentCommand[15] = '\0'; runWavePose(); }
-        else if(strcmp(command_buffer, "rn dn") == 0) { strncpy(currentCommand, "dance", 15); currentCommand[15] = '\0'; runDancePose(); }
-        else if(strcmp(command_buffer, "rn sw") == 0) { strncpy(currentCommand, "swim", 15); currentCommand[15] = '\0'; runSwimPose(); }
-        else if(strcmp(command_buffer, "rn pt") == 0) { strncpy(currentCommand, "point", 15); currentCommand[15] = '\0'; runPointPose(); }
-        else if(strcmp(command_buffer, "rn pu") == 0) { strncpy(currentCommand, "pushup", 15); currentCommand[15] = '\0'; runPushupPose(); }
-        else if(strcmp(command_buffer, "rn bw") == 0) { strncpy(currentCommand, "bow", 15); currentCommand[15] = '\0'; runBowPose(); }
-        else if(strcmp(command_buffer, "rn ct") == 0) { strncpy(currentCommand, "cute", 15); currentCommand[15] = '\0'; runCutePose(); }
-        else if(strcmp(command_buffer, "rn fk") == 0) { strncpy(currentCommand, "freaky", 15); currentCommand[15] = '\0'; runFreakyPose(); }
-        else if(strcmp(command_buffer, "rn wm") == 0) { strncpy(currentCommand, "worm", 15); currentCommand[15] = '\0'; runWormPose(); }
-        else if(strcmp(command_buffer, "rn sk") == 0) { strncpy(currentCommand, "shake", 15); currentCommand[15] = '\0'; runShakePose(); }
-        else if(strcmp(command_buffer, "rn sg") == 0) { strncpy(currentCommand, "shrug", 15); currentCommand[15] = '\0'; runShrugPose(); }
-        else if(strcmp(command_buffer, "rn dd") == 0) { strncpy(currentCommand, "dead", 15); currentCommand[15] = '\0'; runDeadPose(); }
-        else if(strcmp(command_buffer, "rn cb") == 0) { strncpy(currentCommand, "crab", 15); currentCommand[15] = '\0'; runCrabPose(); }
-        else if(strcmp(command_buffer, "rn rfk") == 0) { strncpy(currentCommand, "kick", 15); currentCommand[15] = '\0'; runRightFrontKickPose(); resetMovementTimer(); }
+        if(strcmp(command_buffer, "run walk") == 0 || strcmp(command_buffer, "rn wf") == 0) enqueueCommand("forward");
+        else if(strcmp(command_buffer, "rn wb") == 0) enqueueCommand("backward");
+        else if(strcmp(command_buffer, "rn tl") == 0) enqueueCommand("left");
+        else if(strcmp(command_buffer, "rn tr") == 0) enqueueCommand("right");
+        else if(strcmp(command_buffer, "run rest") == 0 || strcmp(command_buffer, "rn rs") == 0) enqueueCommand("rest");
+        else if(strcmp(command_buffer, "run stand") == 0 || strcmp(command_buffer, "rn st") == 0) enqueueCommand("stand");
+        else if(strcmp(command_buffer, "rn wv") == 0) enqueueCommand("wave");
+        else if(strcmp(command_buffer, "rn dn") == 0) enqueueCommand("dance");
+        else if(strcmp(command_buffer, "rn sw") == 0) enqueueCommand("swim");
+        else if(strcmp(command_buffer, "rn pt") == 0) enqueueCommand("point");
+        else if(strcmp(command_buffer, "rn pu") == 0) enqueueCommand("pushup");
+        else if(strcmp(command_buffer, "rn bw") == 0) enqueueCommand("bow");
+        else if(strcmp(command_buffer, "rn ct") == 0) enqueueCommand("cute");
+        else if(strcmp(command_buffer, "rn fk") == 0) enqueueCommand("freaky");
+        else if(strcmp(command_buffer, "rn wm") == 0) enqueueCommand("worm");
+        else if(strcmp(command_buffer, "rn sk") == 0) enqueueCommand("shake");
+        else if(strcmp(command_buffer, "rn sg") == 0) enqueueCommand("shrug");
+        else if(strcmp(command_buffer, "rn dd") == 0) enqueueCommand("dead");
+        else if(strcmp(command_buffer, "rn cb") == 0) enqueueCommand("crab");
+        else if(strcmp(command_buffer, "rn rfk") == 0) enqueueCommand("kick");
         else if (strcmp(command_buffer, "subtrim") == 0) {
           Serial.println("Subtrim values:");
           for (int i = 0; i < 8; i++) {
@@ -832,7 +840,8 @@ bool pressingCheck(const char* cmd, int ms) {
     server.handleClient();
     dnsServer.processNextRequest();
     updateAnimatedFace();
-    if (strcmp(currentCommand, cmd) != 0) {
+    char queueCmd[16];
+    if (!peekQueue(queueCmd) || strcmp(queueCmd, cmd) != 0) {
       runStandPose(1);
       return false;
     }
@@ -885,13 +894,14 @@ void checkWiFiConnection() {
 }
 
 void checkMovementTimeout() {
-  if (currentCommand[0] != '\0' && movementStartTime == 0) {
+  char cmd[16];
+  if (peekQueue(cmd) && movementStartTime == 0) {
     movementStartTime = millis();
   }
 
   if (movementStartTime > 0 && millis() - movementStartTime > MOVEMENT_TIMEOUT) {
     Serial.println("Movement timeout, stopping...");
-    currentCommand[0] = '\0';
+    clearCommandQueue();
     movementStartTime = 0;
     runStandPose(1);
   }
