@@ -79,6 +79,11 @@ char wifiInfoText[256] = {0};
 bool networkConnected = false;
 IPAddress networkIP;
 const char* deviceHostname = "sesame-robot";
+unsigned long lastWifiCheck = 0;
+const unsigned long WIFI_RECONNECT_INTERVAL = 30000;
+unsigned long wifiReconnectStart = 0;  // 记录断线开始时间，用于超时放弃
+unsigned long movementStartTime = 0;
+const unsigned long MOVEMENT_TIMEOUT = 30000;
 
 // Servo Pins for Distro Board
 // ======================================================================
@@ -512,37 +517,37 @@ void setup() {
 }
 
 void loop() {
-  // Process DNS requests for captive portal
   dnsServer.processNextRequest();
-  
   server.handleClient();
   updateAnimatedFace();
   updateIdleBlink();
   updateWifiInfoScroll();
+  checkWiFiConnection();
+  checkMovementTimeout();
 
   if (currentCommand[0] != '\0') {
     char cmd[16];
     strncpy(cmd, currentCommand, 15);
     cmd[15] = '\0';
-    if (strcmp(cmd, "forward") == 0) runWalkPose();
-    else if (strcmp(cmd, "backward") == 0) runWalkBackward();
-    else if (strcmp(cmd, "left") == 0) runTurnLeft();
-    else if (strcmp(cmd, "right") == 0) runTurnRight();
-    else if (strcmp(cmd, "rest") == 0) { runRestPose(); if (strcmp(currentCommand, "rest") == 0) currentCommand[0] = '\0'; }
-    else if (strcmp(cmd, "stand") == 0) { runStandPose(1); if (strcmp(currentCommand, "stand") == 0) currentCommand[0] = '\0'; }
-    else if (strcmp(cmd, "wave") == 0) runWavePose();
-    else if (strcmp(cmd, "dance") == 0) runDancePose();
-    else if (strcmp(cmd, "swim") == 0) runSwimPose();
-    else if (strcmp(cmd, "point") == 0) runPointPose();
-    else if (strcmp(cmd, "pushup") == 0) runPushupPose();
-    else if (strcmp(cmd, "bow") == 0) runBowPose();
-    else if (strcmp(cmd, "cute") == 0) runCutePose();
-    else if (strcmp(cmd, "freaky") == 0) runFreakyPose();
-    else if (strcmp(cmd, "worm") == 0) runWormPose();
-    else if (strcmp(cmd, "shake") == 0) runShakePose();
-    else if (strcmp(cmd, "shrug") == 0) runShrugPose();
-    else if (strcmp(cmd, "dead") == 0) runDeadPose();
-    else if (strcmp(cmd, "crab") == 0) runCrabPose();
+    if (strcmp(cmd, "forward") == 0) { runWalkPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "backward") == 0) { runWalkBackward(); resetMovementTimer(); }
+    else if (strcmp(cmd, "left") == 0) { runTurnLeft(); resetMovementTimer(); }
+    else if (strcmp(cmd, "right") == 0) { runTurnRight(); resetMovementTimer(); }
+    else if (strcmp(cmd, "rest") == 0) { runRestPose(); if (strcmp(currentCommand, "rest") == 0) { currentCommand[0] = '\0'; resetMovementTimer(); } }
+    else if (strcmp(cmd, "stand") == 0) { runStandPose(1); if (strcmp(currentCommand, "stand") == 0) { currentCommand[0] = '\0'; resetMovementTimer(); } }
+    else if (strcmp(cmd, "wave") == 0) { runWavePose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "dance") == 0) { runDancePose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "swim") == 0) { runSwimPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "point") == 0) { runPointPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "pushup") == 0) { runPushupPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "bow") == 0) { runBowPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "cute") == 0) { runCutePose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "freaky") == 0) { runFreakyPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "worm") == 0) { runWormPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "shake") == 0) { runShakePose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "shrug") == 0) { runShrugPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "dead") == 0) { runDeadPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "crab") == 0) { runCrabPose(); resetMovementTimer(); }
   }
   
   // Serial CLI for debugging (can be used to diagnose servo position issues and wiring)
@@ -840,6 +845,58 @@ void recordInput() {
     firstInputReceived = true;
     showingWifiInfo = false;
   }
+}
+
+void checkWiFiConnection() {
+  if (!ENABLE_NETWORK_MODE || strlen(NETWORK_SSID) == 0) return;
+
+  unsigned long now = millis();
+  if (now - lastWifiCheck < WIFI_RECONNECT_INTERVAL) return;
+  lastWifiCheck = now;
+
+  // 断开检测
+  if (WiFi.status() != WL_CONNECTED && networkConnected) {
+    Serial.println("WiFi disconnected, will retry...");
+    networkConnected = false;
+    wifiReconnectStart = now;  // 记录断线时间
+    return;
+  }
+
+  // 尝试重连（非阻塞，每次 loop 只尝试一次）
+  if (!networkConnected && strlen(NETWORK_SSID) > 0) {
+    if (WiFi.status() == WL_CONNECTED) {
+      networkConnected = true;
+      networkIP = WiFi.localIP();
+      Serial.print("WiFi reconnected! IP: ");
+      Serial.println(networkIP);
+      wifiReconnectStart = 0;
+      return;
+    }
+    // 每次 loop 尝试一次 reconnect（不等待结果）
+    WiFi.reconnect();
+    // 断线超过 5 分钟则停止重试，避免一直打印日志
+    if (wifiReconnectStart > 0 && now - wifiReconnectStart > 300000) {
+      Serial.println("WiFi reconnect timeout, giving up");
+      wifiReconnectStart = 0;
+    }
+  }
+}
+
+void checkMovementTimeout() {
+  if (currentCommand[0] != '\0' && movementStartTime == 0) {
+    movementStartTime = millis();
+  }
+
+  if (movementStartTime > 0 && millis() - movementStartTime > MOVEMENT_TIMEOUT) {
+    Serial.println("Movement timeout, stopping...");
+    currentCommand[0] = '\0';
+    movementStartTime = 0;
+    runStandPose(1);
+  }
+}
+
+void resetMovementTimer() {
+  movementStartTime = 0;
 }
 
 void updateWifiInfoScroll() {
