@@ -62,6 +62,7 @@ void runShakePose();
 void runShrugPose();
 void runDeadPose();
 void runCrabPose();
+void runRightFrontKickPose();
 void runWalkPose();
 void runWalkBackward();
 void runTurnLeft();
@@ -299,7 +300,7 @@ inline void runShrugPose() {
 inline void runDeadPose() {
   Serial.println(F("DEAD"));
   runStandPose(0);
-  setFaceWithMode("dead", FACE_ANIM_BOOMERANG);
+  setFaceWithMode("rest", FACE_ANIM_BOOMERANG);
   delayWithFace(200);
   setServoAngle(R3, 90); setServoAngle(R4, 90); setServoAngle(L3, 90); setServoAngle(L4, 90);
   if (strcmp(currentCommand, "dead") == 0) currentCommand[0] = '\0';
@@ -407,23 +408,39 @@ inline void runTurnRight() {
   setFaceWithMode("walk", FACE_ANIM_ONCE);
   for (int i = 0; i < walkCycles; i++) {
     //legset 2 (R2 L1)
-    setServoAngle(R4, 45); setServoAngle(L3, 45); 
+    setServoAngle(R4, 45); setServoAngle(L3, 45);
     if (!pressingCheck("right", frameDelay)) return;
-    setServoAngle(R2, 0); setServoAngle(L1, 0); 
+    setServoAngle(R2, 0); setServoAngle(L1, 0);
     if (!pressingCheck("right", frameDelay)) return;
-    setServoAngle(R4, 0); setServoAngle(L3, 0); 
+    setServoAngle(R4, 0); setServoAngle(L3, 0);
     if (!pressingCheck("right", frameDelay)) return;
     setServoAngle(R2, 45); setServoAngle(L1, 45);
-    if (!pressingCheck("right", frameDelay)) return;  
+    if (!pressingCheck("right", frameDelay)) return;
     //legset 1 (R1 L2)
-    setServoAngle(R3, 135); setServoAngle(L4, 135); 
+    setServoAngle(R3, 135); setServoAngle(L4, 135);
     if (!pressingCheck("right", frameDelay)) return;
-    setServoAngle(R1, 90); setServoAngle(L2, 90); 
+    setServoAngle(R1, 90); setServoAngle(L2, 90);
     if (!pressingCheck("right", frameDelay)) return;
-    setServoAngle(R3, 180); setServoAngle(L4, 180); 
+    setServoAngle(R3, 180); setServoAngle(L4, 180);
     if (!pressingCheck("right", frameDelay)) return;
     setServoAngle(R1, 135); setServoAngle(L2, 135);
     if (!pressingCheck("right", frameDelay)) return;
   }
   runStandPose(1);
+}
+
+inline void runRightFrontKickPose() {
+  Serial.println(F("KICK"));
+  setFaceWithMode("pushup", FACE_ANIM_LOOP);
+  runStandPose(0);
+  delayWithFace(200);
+  setServoAngle(R1, 180);
+  delayWithFace(250);
+  setServoAngle(R3, 90);
+  delayWithFace(200);
+  setServoAngle(R3, 150);
+  delayWithFace(200);
+  runStandPose(1);
+  setFaceWithMode("stand", FACE_ANIM_ONCE);
+  if (strcmp(currentCommand, "kick") == 0) currentCommand[0] = '\0';
 }

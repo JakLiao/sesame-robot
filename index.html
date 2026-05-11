@@ -871,6 +871,7 @@ rn dd            <span class="cmt">// dead</span>
     <span class="kw">else if</span> (strcmp(cmd, <span class="str">"wave"</span>)     == <span class="num">0</span>) runWavePose();
     <span class="kw">else if</span> (strcmp(cmd, <span class="str">"dance"</span>)    == <span class="num">0</span>) runDancePose();
     <span class="kw">else if</span> (strcmp(cmd, <span class="str">"dead"</span>)    == <span class="num">0</span>) runDeadPose();
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"kick"</span>)    == <span class="num">0</span>) runRightFrontKickPose();
     <span class="cmt">// ... 共 18 种动作</span>
   }
 
@@ -1008,6 +1009,7 @@ rn dd            <span class="cmt">// dead</span>
           <div class="qr-item"><div class="cmd">/cmd?go=right</div><div class="desc">右转</div></div>
           <div class="qr-item"><div class="cmd">/cmd?pose=wave</div><div class="desc">挥手动作</div></div>
           <div class="qr-item"><div class="cmd">/cmd?pose=dance</div><div class="desc">跳舞动作</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?pose=kick</div><div class="desc">右前脚踢球</div></div>
           <div class="qr-item"><div class="cmd">/cmd?stop=1</div><div class="desc">停止运动</div></div>
           <div class="qr-item"><div class="cmd">/cmd?motor=3&value=90</div><div class="desc">3号舵机转90°</div></div>
           <div class="qr-item"><div class="cmd">/api/status</div><div class="desc">查询状态(JSON)</div></div>

@@ -548,6 +548,7 @@ void loop() {
     else if (strcmp(cmd, "shrug") == 0) { runShrugPose(); resetMovementTimer(); }
     else if (strcmp(cmd, "dead") == 0) { runDeadPose(); resetMovementTimer(); }
     else if (strcmp(cmd, "crab") == 0) { runCrabPose(); resetMovementTimer(); }
+    else if (strcmp(cmd, "kick") == 0) { runRightFrontKickPose(); resetMovementTimer(); }
   }
   
   // Serial CLI for debugging (can be used to diagnose servo position issues and wiring)
@@ -579,6 +580,7 @@ void loop() {
         else if(strcmp(command_buffer, "rn sg") == 0) { strncpy(currentCommand, "shrug", 15); currentCommand[15] = '\0'; runShrugPose(); }
         else if(strcmp(command_buffer, "rn dd") == 0) { strncpy(currentCommand, "dead", 15); currentCommand[15] = '\0'; runDeadPose(); }
         else if(strcmp(command_buffer, "rn cb") == 0) { strncpy(currentCommand, "crab", 15); currentCommand[15] = '\0'; runCrabPose(); }
+        else if(strcmp(command_buffer, "rn rfk") == 0) { strncpy(currentCommand, "kick", 15); currentCommand[15] = '\0'; runRightFrontKickPose(); resetMovementTimer(); }
         else if (strcmp(command_buffer, "subtrim") == 0) {
           Serial.println("Subtrim values:");
           for (int i = 0; i < 8; i++) {
