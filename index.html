@@ -6,397 +6,187 @@
 <title>Sesame Robot 固件代码分析</title>
 <style>
 :root {
-  --bg: #0a0a0f;
-  --surface: #12121a;
-  --surface2: #1a1a25;
-  --border: #2a2a3a;
-  --accent: #7c6df0;
-  --accent2: #f06d6d;
-  --accent3: #6df0a0;
-  --accent4: #f0c86d;
-  --text: #e0e0f0;
-  --text-dim: #8888aa;
-  --code-bg: #0d0d14;
+  --bg: #0a0a0f; --surface: #12121a; --surface2: #1a1a25; --border: #2a2a3a;
+  --accent: #7c6df0; --accent2: #f06d6d; --accent3: #6df0a0; --accent4: #f0c86d;
+  --text: #e0e0f0; --text-dim: #8888aa; --code-bg: #0d0d14;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body {
-  font-family: 'Segoe UI', 'PingFang SC', sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.6;
-  min-height: 100vh;
-}
+body { font-family: 'Segoe UI', 'PingFang SC', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; min-height: 100vh; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: var(--surface); }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-
-/* ---- HEADER ---- */
-header {
-  background: linear-gradient(135deg, #0a0a1a 0%, #1a0a2a 100%);
-  border-bottom: 1px solid var(--border);
-  padding: 28px 40px;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  backdrop-filter: blur(10px);
-}
-header .badge {
-  display: inline-block;
-  background: var(--accent);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 10px;
-  border-radius: 20px;
-  margin-bottom: 10px;
-  letter-spacing: 1px;
-}
-header h1 { font-size: 26px; font-weight: 700; color: #fff; margin-bottom: 4px; }
+header { background: linear-gradient(135deg, #0a0a1a 0%, #1a0a2a 100%); border-bottom: 1px solid var(--border); padding: 28px 40px; position: sticky; top: 0; z-index: 100; backdrop-filter: blur(10px); }
+header .badge { display: inline-block; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 20px; margin-bottom: 10px; letter-spacing: 1px; }
+header h1 { font-size: 26px; font-weight: 700; color: #fff; margin-bottom: 4px; display: flex; align-items: center; gap: 12px; }
 header p { color: var(--text-dim); font-size: 14px; }
-header .meta {
-  display: flex;
-  gap: 24px;
-  margin-top: 14px;
-  flex-wrap: wrap;
-}
-header .meta-item {
-  font-size: 12px;
-  color: var(--text-dim);
-}
-header .meta-item span {
-  color: var(--accent3);
-  font-weight: 600;
-}
-
-/* ---- LAYOUT ---- */
-.layout {
-  display: grid;
-  grid-template-columns: 260px 1fr;
-  min-height: calc(100vh - 90px);
-}
-@media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
-  .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
-}
-
-/* ---- SIDEBAR ---- */
-.sidebar {
-  border-right: 1px solid var(--border);
-  padding: 20px 0;
-  position: sticky;
-  top: 90px;
-  height: calc(100vh - 90px);
-  overflow-y: auto;
-}
+header .meta { display: flex; gap: 24px; margin-top: 14px; flex-wrap: wrap; }
+header .meta-item { font-size: 12px; color: var(--text-dim); }
+header .meta-item span { color: var(--accent3); font-weight: 600; }
+.last-updated { display: inline-flex; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 11px; color: var(--text-dim); font-weight: 400; }
+.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 24px; margin: 24px 40px; }
+.toc-title { font-size: 13px; font-weight: 700; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+.toc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.toc-item { font-size: 13px; color: var(--text-dim); padding: 4px 8px; border-radius: 6px; transition: all 0.15s; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.toc-item:hover { color: var(--accent); background: rgba(124,109,240,0.1); }
+.toc-item .n { color: var(--accent); font-weight: 700; font-size: 11px; }
+.search-wrap { position: relative; margin: 0 40px 20px 40px; }
+.search-input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px 10px 40px; font-size: 14px; color: var(--text); outline: none; transition: border-color 0.15s; }
+.search-input:focus { border-color: var(--accent); }
+.search-input::placeholder { color: var(--text-dim); }
+.search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 14px; }
+.search-results { display: none; position: absolute; top: 100%; left: 0; right: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-top: 4px; max-height: 300px; overflow-y: auto; z-index: 50; }
+.search-results.show { display: block; }
+.search-result-item { padding: 10px 16px; font-size: 13px; color: var(--text); cursor: pointer; border-bottom: 1px solid var(--border); transition: background 0.1s; }
+.search-result-item:last-child { border-bottom: none; }
+.search-result-item:hover { background: rgba(124,109,240,0.1); }
+.search-result-item .section-name { color: var(--accent); font-size: 11px; }
+.layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 90px); }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .sidebar { border-right: none; border-bottom: 1px solid var(--border); } }
+.sidebar { border-right: 1px solid var(--border); padding: 20px 0; position: sticky; top: 90px; height: calc(100vh - 90px); overflow-y: auto; }
 .nav-section { margin-bottom: 20px; }
-.nav-title {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-dim);
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  padding: 0 20px;
-  margin-bottom: 6px;
-}
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 20px;
-  font-size: 13px;
-  color: var(--text-dim);
-  cursor: pointer;
-  transition: all 0.15s;
-  border-left: 2px solid transparent;
-}
+.nav-title { font-size: 10px; font-weight: 700; color: var(--text-dim); letter-spacing: 1.5px; text-transform: uppercase; padding: 0 20px; margin-bottom: 6px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 20px; font-size: 13px; color: var(--text-dim); cursor: pointer; transition: all 0.15s; border-left: 2px solid transparent; }
 .nav-item:hover { color: var(--text); background: rgba(124,109,240,0.08); }
 .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(124,109,240,0.12); }
-.nav-item .dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.dot-purple { background: var(--accent); }
-.dot-red { background: var(--accent2); }
-.dot-green { background: var(--accent3); }
-.dot-yellow { background: var(--accent4); }
+.nav-item .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.dot-purple { background: var(--accent); } .dot-red { background: var(--accent2); }
+.dot-green { background: var(--accent3); } .dot-yellow { background: var(--accent4); }
 .dot-blue { background: #6daef0; }
-
-/* ---- MAIN ---- */
 .main { padding: 32px 40px; overflow: auto; }
 .section { margin-bottom: 48px; }
-.section h2 {
-  font-size: 20px;
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 6px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.section h2 .num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px; height: 28px;
-  background: var(--accent);
-  color: #fff;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 700;
-}
+.section h2 { font-size: 20px; font-weight: 700; color: #fff; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; }
+.section h2 .num { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: var(--accent); color: #fff; border-radius: 8px; font-size: 13px; font-weight: 700; }
 .section .desc { color: var(--text-dim); font-size: 14px; margin-bottom: 20px; }
-
-/* ---- CARDS ---- */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 20px;
-  margin-bottom: 16px;
-}
-.card h3 {
-  font-size: 15px;
-  font-weight: 600;
-  color: #fff;
-  margin-bottom: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.card h3 .icon {
-  font-size: 16px;
-}
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+.card h3 { font-size: 15px; font-weight: 600; color: #fff; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.card h3 .icon { font-size: 16px; }
 .card p { font-size: 13px; color: var(--text-dim); }
-
-/* ---- GRID ---- */
-.grid-3 {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
-}
-.grid-4 {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-}
-
-/* ---- TAGS ---- */
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-}
+.tag { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
 .tag-purple { background: rgba(124,109,240,0.15); color: var(--accent); border: 1px solid rgba(124,109,240,0.3); }
 .tag-red { background: rgba(240,109,109,0.15); color: var(--accent2); border: 1px solid rgba(240,109,109,0.3); }
 .tag-green { background: rgba(109,240,160,0.15); color: var(--accent3); border: 1px solid rgba(109,240,160,0.3); }
 .tag-yellow { background: rgba(240,200,109,0.15); color: var(--accent4); border: 1px solid rgba(240,200,109,0.3); }
 .tag-blue { background: rgba(109,174,240,0.15); color: #6daef0; border: 1px solid rgba(109,174,240,0.3); }
-
-/* ---- CODE BLOCK ---- */
-.code-block {
-  background: var(--code-bg);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px 20px;
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 12.5px;
-  line-height: 1.7;
-  overflow-x: auto;
-  color: #c0c0d8;
-  margin-bottom: 12px;
-}
-.code-block .kw { color: #c678dd; }
-.code-block .fn { color: #61afef; }
-.code-block .str { color: #98c379; }
-.code-block .num { color: #d19a66; }
-.code-block .cmt { color: #4b5263; font-style: italic; }
-.code-block .macro { color: #e5c07b; }
-.code-block .type { color: #e06c75; }
-
-/* ---- TABLE ---- */
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-.tbl th {
-  text-align: left;
-  padding: 10px 14px;
-  background: var(--surface2);
-  color: var(--text-dim);
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  border-bottom: 1px solid var(--border);
-}
-.tbl td {
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(42,42,58,0.5);
-  color: var(--text);
-}
+.code-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; font-family: 'Consolas', 'Monaco', monospace; font-size: 12.5px; line-height: 1.7; overflow-x: auto; color: #c0c0d8; margin-bottom: 12px; }
+.code-block .kw { color: #c678dd; } .code-block .fn { color: #61afef; } .code-block .str { color: #98c379; }
+.code-block .num { color: #d19a66; } .code-block .cmt { color: #4b5263; font-style: italic; }
+.code-block .macro { color: #e5c07b; } .code-block .type { color: #e06c75; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 12px; }
+.tbl th { text-align: left; padding: 10px 14px; background: var(--surface2); color: var(--text-dim); font-weight: 600; font-size: 11px; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+.tbl td { padding: 10px 14px; border-bottom: 1px solid rgba(42,42,58,0.5); color: var(--text); }
 .tbl tr:hover td { background: rgba(124,109,240,0.04); }
 .tbl .mono { font-family: 'Consolas', monospace; color: var(--accent3); font-size: 12px; }
-
-/* ---- FLOW ---- */
-.flow {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  flex-wrap: wrap;
-  margin: 16px 0;
-}
-.flow-item {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 16px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-}
+.flow { display: flex; align-items: center; gap: 0; flex-wrap: wrap; margin: 16px 0; }
+.flow-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
 .flow-item.purple { border-color: var(--accent); color: var(--accent); background: rgba(124,109,240,0.08); }
 .flow-item.green { border-color: var(--accent3); color: var(--accent3); background: rgba(109,240,160,0.08); }
 .flow-item.red { border-color: var(--accent2); color: var(--accent2); background: rgba(240,109,109,0.08); }
 .flow-item.yellow { border-color: var(--accent4); color: var(--accent4); background: rgba(240,200,109,0.08); }
 .flow-item.blue { border-color: #6daef0; color: #6daef0; background: rgba(109,174,240,0.08); }
-.flow-arrow {
-  color: var(--text-dim);
-  font-size: 18px;
-  padding: 0 4px;
-}
-
-/* ---- STAT ---- */
-.stat-row {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-.stat-box {
-  flex: 1;
-  min-width: 140px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 18px;
-}
+.flow-arrow { color: var(--text-dim); font-size: 18px; padding: 0 4px; }
+.stat-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.stat-box { flex: 1; min-width: 140px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; }
 .stat-box .val { font-size: 28px; font-weight: 700; color: var(--accent); }
-.stat-box .val.green { color: var(--accent3); }
-.stat-box .val.red { color: var(--accent2); }
+.stat-box .val.green { color: var(--accent3); } .stat-box .val.red { color: var(--accent2); }
 .stat-box .val.yellow { color: var(--accent4); }
 .stat-box .lbl { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
-
-/* ---- DIVIDER ---- */
-.divider {
-  border: none;
-  border-top: 1px solid var(--border);
-  margin: 28px 0;
-}
-
-/* ---- HIGHLIGHT BOX ---- */
-.hint-box {
-  background: rgba(124,109,240,0.08);
-  border: 1px solid rgba(124,109,240,0.25);
-  border-radius: 10px;
-  padding: 14px 18px;
-  font-size: 13px;
-  color: var(--text-dim);
-  margin-bottom: 14px;
-}
+.divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+.hint-box { background: rgba(124,109,240,0.08); border: 1px solid rgba(124,109,240,0.25); border-radius: 10px; padding: 14px 18px; font-size: 13px; color: var(--text-dim); margin-bottom: 14px; }
 .hint-box strong { color: var(--accent); }
 .hint-box.warn { background: rgba(240,109,109,0.08); border-color: rgba(240,109,109,0.25); }
 .hint-box.warn strong { color: var(--accent2); }
-
-/* ---- FACE GALLERY ---- */
-.face-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 10px;
-}
-.face-card {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px;
-  text-align: center;
-}
-.face-card .name { font-size: 13px; font-weight: 600; color: #fff; margin-top: 8px; }
-.face-card .cat { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
-
-/* ---- ARCH DIAGRAM ---- */
-.arch {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 24px;
-  margin-bottom: 16px;
-}
-.arch-layer {
-  margin-bottom: 20px;
-}
-.arch-layer-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-dim);
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  margin-bottom: 8px;
-}
-.arch-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.arch-chip {
-  padding: 6px 14px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  border: 1px solid;
-}
+.hint-box.success { background: rgba(109,240,160,0.08); border-color: rgba(109,240,160,0.25); }
+.hint-box.success strong { color: var(--accent3); }
+.arch { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 16px; }
+.arch-layer { margin-bottom: 20px; }
+.arch-layer-title { font-size: 11px; font-weight: 700; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+.arch-items { display: flex; flex-wrap: wrap; gap: 8px; }
+.arch-chip { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 1px solid; }
 .arch-chip.hw { border-color: var(--accent2); color: var(--accent2); background: rgba(240,109,109,0.08); }
 .arch-chip.net { border-color: var(--accent); color: var(--accent); background: rgba(124,109,240,0.08); }
 .arch-chip.app { border-color: var(--accent3); color: var(--accent3); background: rgba(109,240,160,0.08); }
 .arch-chip.ui { border-color: var(--accent4); color: var(--accent4); background: rgba(240,200,109,0.08); }
 .arch-chip.drv { border-color: #6daef0; color: #6daef0; background: rgba(109,174,240,0.08); }
-
-/* ---- SECTION BG ---- */
-.body-wrap { padding: 32px 40px; }
+.ts-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+.ts-problem { padding: 14px 18px; font-size: 14px; font-weight: 600; color: var(--accent2); cursor: pointer; display: flex; align-items: center; justify-content: space-between; background: rgba(240,109,109,0.05); transition: background 0.15s; }
+.ts-problem:hover { background: rgba(240,109,109,0.1); }
+.ts-solution { display: none; padding: 14px 18px; font-size: 13px; color: var(--text-dim); border-top: 1px solid var(--border); }
+.ts-solution.open { display: block; }
+.ts-problem .arrow { transition: transform 0.2s; color: var(--accent2); }
+.ts-problem.open .arrow { transform: rotate(180deg); }
+.quick-ref { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+.quick-ref h3 { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 12px; }
+.quick-ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.qr-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+.qr-item .cmd { color: var(--accent3); font-family: 'Consolas', monospace; font-weight: 600; }
+.qr-item .desc { color: var(--text-dim); font-size: 11px; margin-top: 2px; }
+.back-to-top { position: fixed; bottom: 30px; right: 30px; width: 44px; height: 44px; background: var(--accent); border: none; border-radius: 50%; color: #fff; font-size: 20px; cursor: pointer; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(124,109,240,0.4); transition: all 0.2s; z-index: 90; }
+.back-to-top:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(124,109,240,0.5); }
+.back-to-top.show { display: flex; }
+.footer { text-align: center; padding: 24px 40px; border-top: 1px solid var(--border); color: var(--text-dim); font-size: 12px; }
+.footer a { color: var(--accent); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
-
 <header>
   <div class="badge">FIRMWARE ANALYSIS</div>
-  <h1>Sesame Robot 固件代码解析</h1>
-  <p>dorianborian/sesame-robot · ESP32-S2 · Arduino-ESP32 Framework</p>
+  <h1>Sesame Robot 固件代码解析 <span class="last-updated">&#128221; 2026-05-11</span></h1>
+  <p>dorianborian/sesame-robot &#183; ESP32-S2 &#183; Arduino-ESP32 Framework</p>
   <div class="meta">
-    <div class="meta-item">📁 文件数：<span>4 个 .h/.ino</span></div>
-    <div class="meta-item">💾 代码总量：<span>~370 KB</span></div>
-    <div class="meta-item">🎮 动作/表情：<span>15+ / 26+</span></div>
-    <div class="meta-item">🌐 WiFi模式：<span>AP + Station</span></div>
-    <div class="meta-item">📡 通信接口：<span>HTTP REST API + Web UI</span></div>
+    <div class="meta-item">&#128193; 源码文件：<span>5 个（.ino + 3&#215;.h + 调试工具）</span></div>
+    <div class="meta-item">&#128243; 代码总量：<span>~383 KB</span></div>
+    <div class="meta-item">&#128993; 动作/表情：<span>18 / 26+</span></div>
+    <div class="meta-item">&#127760; WiFi模式：<span>AP + Station（可选）</span></div>
+    <div class="meta-item">&#128225; 通信接口：<span>HTTP REST API + Web UI + Serial CLI</span></div>
+    <div class="meta-item">&#128190; 持久化：<span>Preferences NVS（subtrim 校准值）</span></div>
   </div>
 </header>
 
+<div class="toc">
+  <div class="toc-title">&#128203; 目录导航</div>
+  <div class="toc-grid">
+    <a class="toc-item" onclick="scrollTo('overview')"><span class="n">1</span>项目总览</a>
+    <a class="toc-item" onclick="scrollTo('arch')"><span class="n">2</span>系统架构</a>
+    <a class="toc-item" onclick="scrollTo('wifi')"><span class="n">3</span>WiFi / 网络</a>
+    <a class="toc-item" onclick="scrollTo('servo')"><span class="n">4</span>舵机控制</a>
+    <a class="toc-item" onclick="scrollTo('nvs')"><span class="n">5</span>NVS 持久化</a>
+    <a class="toc-item" onclick="scrollTo('display')"><span class="n">6</span>OLED 显示</a>
+    <a class="toc-item" onclick="scrollTo('movement')"><span class="n">7</span>运动模块</a>
+    <a class="toc-item" onclick="scrollTo('api')"><span class="n">8</span>HTTP API</a>
+    <a class="toc-item" onclick="scrollTo('webui')"><span class="n">9</span>Web 控制界面</a>
+    <a class="toc-item" onclick="scrollTo('faces')"><span class="n">10</span>表情系统</a>
+    <a class="toc-item" onclick="scrollTo('idle')"><span class="n">11</span>空闲动画</a>
+    <a class="toc-item" onclick="scrollTo('serial')"><span class="n">12</span>串口 CLI</a>
+    <a class="toc-item" onclick="scrollTo('gamepad')"><span class="n">13</span>游戏手柄</a>
+    <a class="toc-item" onclick="scrollTo('loop')"><span class="n">14</span>核心 Loop</a>
+    <a class="toc-item" onclick="scrollTo('debug')"><span class="n">15</span>调试工具</a>
+    <a class="toc-item" onclick="scrollTo('trouble')"><span class="n">16</span>故障排查</a>
+    <a class="toc-item" onclick="scrollTo('quickref')"><span class="n">17</span>快捷命令</a>
+  </div>
+</div>
+
+<div class="search-wrap">
+  <span class="search-icon">&#128269;</span>
+  <input type="text" class="search-input" placeholder="搜索章节、函数、命令..." id="searchInput" oninput="handleSearch(this.value)">
+  <div class="search-results" id="searchResults"></div>
+</div>
+
 <div class="layout">
-  <!-- SIDEBAR -->
   <div class="sidebar">
     <div class="nav-section">
       <div class="nav-title">概览</div>
-      <div class="nav-item active" onclick="scrollTo('overview')"><span class="dot dot-purple"></span>项目总览</div>
+      <div class="nav-item" onclick="scrollTo('overview')"><span class="dot dot-purple"></span>项目总览</div>
       <div class="nav-item" onclick="scrollTo('arch')"><span class="dot dot-purple"></span>系统架构</div>
     </div>
     <div class="nav-section">
       <div class="nav-title">核心模块</div>
       <div class="nav-item" onclick="scrollTo('wifi')"><span class="dot dot-blue"></span>WiFi / 网络</div>
       <div class="nav-item" onclick="scrollTo('servo')"><span class="dot dot-red"></span>舵机控制</div>
+      <div class="nav-item" onclick="scrollTo('nvs')"><span class="dot dot-green"></span>NVS 持久化</div>
       <div class="nav-item" onclick="scrollTo('display')"><span class="dot dot-green"></span>OLED 显示</div>
       <div class="nav-item" onclick="scrollTo('movement')"><span class="dot dot-yellow"></span>运动模块</div>
     </div>
@@ -408,88 +198,55 @@ header .meta-item span {
       <div class="nav-item" onclick="scrollTo('idle')"><span class="dot dot-blue"></span>空闲动画</div>
     </div>
     <div class="nav-section">
-      <div class="nav-title">附加功能</div>
+      <div class="nav-title">调试 & 工具</div>
       <div class="nav-item" onclick="scrollTo('serial')"><span class="dot dot-red"></span>串口 CLI</div>
       <div class="nav-item" onclick="scrollTo('gamepad')"><span class="dot dot-purple"></span>游戏手柄</div>
+      <div class="nav-item" onclick="scrollTo('debug')"><span class="dot dot-yellow"></span>调试工具</div>
+      <div class="nav-item" onclick="scrollTo('trouble')"><span class="dot dot-red"></span>故障排查</div>
+      <div class="nav-item" onclick="scrollTo('quickref')"><span class="dot dot-blue"></span>快捷命令</div>
     </div>
   </div>
 
-  <!-- MAIN -->
   <div class="main">
-
-    <!-- ============ OVERVIEW ============ -->
+    <!-- 1. OVERVIEW -->
     <div class="section" id="overview">
       <h2><span class="num">1</span>项目总览</h2>
-      <p class="desc">Sesame Robot 是一个四足步行机器人，ESP32-S2 (Lolin S2 Mini) 作为主控，通过 WiFi 热点提供网页控制界面，同时支持 OLED 表情显示和 8 路舵机运动控制。</p>
-
+      <p class="desc">Sesame Robot 是一个四足步行机器人，ESP32-S2 (Lolin S2 Mini) 作为主控，通过 WiFi 热点提供网页控制界面，同时支持 OLED 表情显示、8 路舵机运动控制和游戏手柄。</p>
       <div class="stat-row">
-        <div class="stat-box">
-          <div class="val">4</div>
-          <div class="lbl">源代码文件</div>
-        </div>
-        <div class="stat-box">
-          <div class="val green">15</div>
-          <div class="lbl">运动动作</div>
-        </div>
-        <div class="stat-box">
-          <div class="val yellow">26+</div>
-          <div class="lbl">表情数量</div>
-        </div>
-        <div class="stat-box">
-          <div class="val red">8</div>
-          <div class="lbl">舵机通道</div>
-        </div>
-        <div class="stat-box">
-          <div class="val green">7</div>
-          <div class="lbl">HTTP 端点</div>
-        </div>
+        <div class="stat-box"><div class="val">5</div><div class="lbl">源码文件</div></div>
+        <div class="stat-box"><div class="val green">18</div><div class="lbl">运动动作</div></div>
+        <div class="stat-box"><div class="val yellow">26+</div><div class="lbl">表情数量</div></div>
+        <div class="stat-box"><div class="val red">8</div><div class="lbl">舵机通道</div></div>
+        <div class="stat-box"><div class="val green">9</div><div class="lbl">HTTP 端点</div></div>
       </div>
-
       <div class="card">
-        <h3><span class="icon">📂</span>文件结构</h3>
+        <h3><span class="icon">&#128193;</span>文件结构</h3>
         <table class="tbl">
           <thead><tr><th>文件名</th><th>大小</th><th>职责</th></tr></thead>
           <tbody>
-            <tr>
-              <td class="mono">sesame-firmware-main.ino</td>
-              <td>28 KB</td>
-              <td>主程序：setup/loop、WiFi初始化、WebServer路由、舵机/OLED初始化</td>
-            </tr>
-            <tr>
-              <td class="mono">face-bitmaps.h</td>
-              <td>297 KB</td>
-              <td>OLED 喵咪表情位图数据（26+ 表情，含动画帧）</td>
-            </tr>
-            <tr>
-              <td class="mono">movement-sequences.h</td>
-              <td>14 KB</td>
-              <td>运动序列：15 种动作姿态的舵机角度序列定义</td>
-            </tr>
-            <tr>
-              <td class="mono">captive-portal.h</td>
-              <td>27 KB</td>
-              <td>Web 控制界面：HTML/CSS/JS（自带主题、游戏手柄支持）</td>
-            </tr>
+            <tr><td class="mono">sesame-firmware-main.ino</td><td>32 KB</td><td>主程序：setup/loop、WiFi 初始化、WebServer 路由、舵机/OLED 初始化、NVS 读写</td></tr>
+            <tr><td class="mono">face-bitmaps.h</td><td>297 KB</td><td>OLED 喵咪表情位图数据（26+ 表情，含动画帧）</td></tr>
+            <tr><td class="mono">movement-sequences.h</td><td>14 KB</td><td>运动序列：18 种动作姿态定义，含 ServoName 枚举（R1-R4/L1-L4）和 servoNameToIndex()</td></tr>
+            <tr><td class="mono">captive-portal.h</td><td>30 KB</td><td>嵌入式 Web 控制界面：HTML/CSS/JS（主题、游戏手柄、响应式）</td></tr>
+            <tr><td class="mono">debugging-firmware/</td><td>4 KB</td><td>独立舵机测试工具 sesame-motor-tester.ino（单独烧录用于硬件调试）</td></tr>
           </tbody>
         </table>
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ ARCHITECTURE ============ -->
+    <!-- 2. ARCHITECTURE -->
     <div class="section" id="arch">
       <h2><span class="num">2</span>系统架构</h2>
       <p class="desc">固件采用事件驱动单线程架构，loop() 循环处理 DNS 请求、WebServer 客户端请求、动画帧更新和空闲眨眼。</p>
-
       <div class="arch">
         <div class="arch-layer">
           <div class="arch-layer-title">Hardware Layer</div>
           <div class="arch-items">
             <span class="arch-chip hw">ESP32-S2 (Lolin S2 Mini)</span>
-            <span class="arch-chip hw">8× MG90 舵机 (GPIO 1/2/4/6/8/10/13/14)</span>
-            <span class="arch-chip hw">128×64 OLED SSD1306 (I2C: GPIO33/35)</span>
-            <span class="arch-chip hw">WiFi (AP + STA)</span>
+            <span class="arch-chip hw">8&#215; MG90 舵机 (GPIO 1/2/4/6/8/10/13/14)</span>
+            <span class="arch-chip hw">128&#215;64 OLED SSD1306 (I2C: GPIO33/35)</span>
+            <span class="arch-chip hw">WiFi (AP + STA 双频)</span>
           </div>
         </div>
         <div class="arch-layer">
@@ -497,15 +254,15 @@ header .meta-item span {
           <div class="arch-items">
             <span class="arch-chip drv">ESP32Servo (PWM Timer 0-3)</span>
             <span class="arch-chip drv">Adafruit SSD1306 (I2C 400kHz)</span>
-            <span class="arch-chip drv">Wire (Hardware I2C)</span>
+            <span class="arch-chip drv">Preferences NVS (Flash 持久化)</span>
           </div>
         </div>
         <div class="arch-layer">
           <div class="arch-layer-title">Network Stack</div>
           <div class="arch-items">
             <span class="arch-chip net">WiFi.mode(WIFI_AP_STA)</span>
-            <span class="arch-chip net">DNSServer (端口53 强制重定向)</span>
-            <span class="arch-chip net">WebServer (端口80)</span>
+            <span class="arch-chip net">DNSServer (端口 53 强制重定向)</span>
+            <span class="arch-chip net">WebServer (端口 80)</span>
             <span class="arch-chip net">ESPmDNS (sesame-robot.local)</span>
           </div>
         </div>
@@ -514,8 +271,8 @@ header .meta-item span {
           <div class="arch-items">
             <span class="arch-chip app">命令分发器 (currentCommand)</span>
             <span class="arch-chip app">表情动画引擎</span>
-            <span class="arch-chip app">空闲状态机</span>
-            <span class="arch-chip app">串口 CLI 解析器</span>
+            <span class="arch-chip app">空闲状态机 (idle/blink)</span>
+            <span class="arch-chip app">NVS Subtrim 持久化</span>
           </div>
         </div>
         <div class="arch-layer">
@@ -528,30 +285,27 @@ header .meta-item span {
           </div>
         </div>
       </div>
-
       <div class="flow">
         <div class="flow-item purple">用户/设备</div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item blue">HTTP GET/POST</div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item green">WebServer</div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item yellow">命令分发</div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item red">舵机 + 表情</div>
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ WIFI ============ -->
+    <!-- 3. WIFI -->
     <div class="section" id="wifi">
       <h2><span class="num">3</span>WiFi / 网络模块</h2>
       <p class="desc">固件支持双模式 WiFi：AP 热点（强制） + 可选的家庭网络连接。同时内置 DNS 强制门户和 mDNS 服务发现。</p>
-
       <div class="grid-3">
         <div class="card">
-          <h3><span class="icon">📡</span>AP 热点模式</h3>
+          <h3><span class="icon">&#127760;</span>AP 热点模式</h3>
           <p>机器人创建自身 WiFi 热点，手机/电脑直连后打开任意网站即可进入控制页面。</p>
           <div class="tags" style="margin-top:10px">
             <span class="tag tag-purple">SSID: Sesame-Controller</span>
@@ -559,23 +313,21 @@ header .meta-item span {
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">🏠</span>Station 模式（可选）</h3>
-          <p>配置家庭 WiFi 后机器人可远程控制，同时保留 AP 热点。</p>
+          <h3><span class="icon">&#127968;</span>Station 模式（可选）</h3>
+          <p>配置家庭 WiFi 后机器人可远程控制，同时保留 AP 热点。双栈共存，互不影响。</p>
           <div class="tags" style="margin-top:10px">
             <span class="tag tag-green">WIFI_AP_STA</span>
             <span class="tag tag-yellow">mDNS: sesame-robot.local</span>
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">🔄</span>Captive Portal</h3>
-          <p>DNSServer 监听 53 端口， wildcard "*" 将所有域名解析到网关 IP 192.168.4.1，强制跳转控制页面。</p>
+          <h3><span class="icon">&#128260;</span>Captive Portal</h3>
+          <p>DNSServer 监听 53 端口，wildcard "*" 将所有域名解析到网关 IP 192.168.4.1，强制跳转控制页面。</p>
         </div>
       </div>
-
-      <div class="hint-box">
-        <strong>WiFi 信息滚动显示：</strong>开机后 30 秒内若无操作，OLED 屏幕顶部会滚动显示 AP SSID、IP、密码等信息，按任意键后消失。
+      <div class="hint-box warn">
+        <strong>&#9888; OLED WiFi 信息显示逻辑（已修正）：</strong>开机后若 <strong>30 秒无任何操作</strong>，OLED 屏幕顶部开始滚动显示 AP SSID、IP、密码等信息。收到任何输入（方向键/按钮/串口/手柄）后立即停止显示，恢复当前表情。
       </div>
-
       <div class="code-block">
 <span class="macro">#define</span> AP_SSID <span class="str">"Sesame-Controller"</span>
 <span class="macro">#define</span> AP_PASS <span class="str">"12345678"</span>
@@ -588,37 +340,40 @@ WiFi.mode(WIFI_AP_STA);
 WiFi.softAP(AP_SSID, AP_PASS);
 dnsServer.start(DNS_PORT, <span class="str">"*"</span>, myIP);  <span class="cmt">// 强制重定向所有 DNS</span>
 MDNS.begin(deviceHostname.c_str());           <span class="cmt">// sesame-robot.local</span>
+
+<span class="cmt">// WiFi 信息滚动逻辑（30秒无输入后触发）</span>
+<span class="type">void</span> <span class="fn">recordInput>() {
+  firstInputReceived = <span class="kw">true</span>;   <span class="cmt">// 标记已收到输入</span>
+  showingWifiInfo = <span class="kw">false</span>;   <span class="cmt">// 立即停止滚动显示</span>
+}
 </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ SERVO ============ -->
+    <!-- 4. SERVO -->
     <div class="section" id="servo">
       <h2><span class="num">4</span>舵机控制模块</h2>
-      <p class="desc">使用 ESP32Servo 库，通过硬件 PWM 定时器（Timer 0-3）控制 8 个舵机角度。S2 Mini 引脚布局和舵机一一对应，每条腿 2 个关节。</p>
-
+      <p class="desc">使用 ESP32Servo 库，通过硬件 PWM 定时器（Timer 0-3）控制 8 个舵机角度。每条腿 2 个关节，支持 Subtrim 微调校准。</p>
       <div class="card">
-        <h3><span class="icon">🦵</span>舵机引脚映射 (S2 Mini)</h3>
+        <h3><span class="icon">&#129444;</span>舵机引脚映射 & 命名体系</h3>
+        <p style="margin-bottom:12px">固件使用两套索引方式：<strong>数字索引 0-7</strong>（GPIO 顺序）和 <strong>命名索引 R1-R4 / L1-L4</strong>（腿位置）。推荐使用命名方式，语义更清晰。</p>
         <table class="tbl">
-          <thead><tr><th>GPIO</th><th>通道</th><th>腿</th><th>关节</th></tr></thead>
+          <thead><tr><th>命名</th><th>数字索引</th><th>GPIO</th><th>腿</th><th>关节</th></tr></thead>
           <tbody>
-            <tr><td class="mono">GPIO 1</td><td>通道 0</td><td>右后 (R1)</td><td>髋关节</td></tr>
-            <tr><td class="mono">GPIO 2</td><td>通道 1</td><td>右后 (R2)</td><td>膝关节</td></tr>
-            <tr><td class="mono">GPIO 4</td><td>通道 2</td><td>左前 (L1)</td><td>髋关节</td></tr>
-            <tr><td class="mono">GPIO 6</td><td>通道 3</td><td>左前 (L2)</td><td>膝关节</td></tr>
-            <tr><td class="mono">GPIO 8</td><td>通道 4</td><td>右前 (R4)</td><td>髋关节</td></tr>
-            <tr><td class="mono">GPIO 10</td><td>通道 5</td><td>右前 (R3)</td><td>膝关节</td></tr>
-            <tr><td class="mono">GPIO 13</td><td>通道 6</td><td>左后 (L3)</td><td>髋关节</td></tr>
-            <tr><td class="mono">GPIO 14</td><td>通道 7</td><td>左后 (L4)</td><td>膝关节</td></tr>
+            <tr><td class="mono">R1</td><td>0</td><td class="mono">GPIO 1</td><td>右后</td><td>髋关节</td></tr>
+            <tr><td class="mono">R2</td><td>1</td><td class="mono">GPIO 2</td><td>右后</td><td>膝关节</td></tr>
+            <tr><td class="mono">L1</td><td>2</td><td class="mono">GPIO 4</td><td>左前</td><td>髋关节</td></tr>
+            <tr><td class="mono">L2</td><td>3</td><td class="mono">GPIO 6</td><td>左前</td><td>膝关节</td></tr>
+            <tr><td class="mono">R4</td><td>4</td><td class="mono">GPIO 8</td><td>右前</td><td>髋关节</td></tr>
+            <tr><td class="mono">R3</td><td>5</td><td class="mono">GPIO 10</td><td>右前</td><td>膝关节</td></tr>
+            <tr><td class="mono">L3</td><td>6</td><td class="mono">GPIO 13</td><td>左后</td><td>髋关节</td></tr>
+            <tr><td class="mono">L4</td><td>7</td><td class="mono">GPIO 14</td><td>左后</td><td>膝关节</td></tr>
           </tbody>
         </table>
       </div>
-
       <div class="hint-box warn">
-        <strong>⚠️ 重要：</strong>ESP32Servo 必须用 <strong>v3.0.9</strong>，新版本（如 v3.2.0）有定时器分配冲突 bug，写一个舵机会干扰其他舵机，造成多舵机抖动。
+        <strong>&#9888; 重要：ESP32Servo 必须用 v3.0.9。</strong>新版本（如 v3.2.0）有定时器分配冲突 bug，写一个舵机会干扰其他舵机，造成多舵机抖动。
       </div>
-
       <div class="code-block">
 <span class="macro">#define</span> I2C_SDA <span class="num">33</span>
 <span class="macro">#define</span> I2C_SCL <span class="num">35</span>
@@ -632,7 +387,20 @@ ESP32PWM::allocateTimer(<span class="num">2</span>);
 ESP32PWM::allocateTimer(<span class="num">3</span>);
 <span class="kw">for</span> (<span class="type">int</span> i = <span class="num">0</span>; i < <span class="num">8</span>; i++) {
   servos[i].setPeriodHertz(<span class="num">50</span>);
-  servos[i].attach(servoPins[i], <span class="num">732</span>, <span class="num">2929</span>);  <span class="cmt">// 50Hz, 0°~180°</span>
+  servos[i].attach(servoPins[i], <span class="num">732</span>, <span class="num">2929</span>);
+}
+
+<span class="cmt">// servoNameToIndex：将 "R1" "L3" 等名字映射为数字索引 0-7</span>
+<span class="type">inline int</span> <span class="fn">servoNameToIndex</span>(<span class="type">const char</span>* servo) {
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"L1"</span>) == <span class="num">0</span>) <span class="kw">return</span> L1;  <span class="cmt">// → 2</span>
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"L2"</span>) == <span class="num">0</span>) <span class="kw">return</span> L2;  <span class="cmt">// → 3</span>
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"L3"</span>) == <span class="num">0</span>) <span class="kw">return</span> L3;  <span class="cmt">// → 6</span>
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"L4"</span>) == <span class="num">0</span>) <span class="kw">return</span> L4;  <span class="cmt">// → 7</span>
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"R1"</span>) == <span class="num">0</span>) <span class="kw">return</span> R1;  <span class="cmt">// → 0</span>
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"R2"</span>) == <span class="num">0</span>) <span class="kw">return</span> R2;  <span class="cmt">// → 1</span>
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"R3"</span>) == <span class="num">0</span>) <span class="kw">return</span> R3;  <span class="cmt">// → 5</span>
+  <span class="kw">if</span> (strcmp(servo, <span class="str">"R4"</span>) == <span class="num">0</span>) <span class="kw">return</span> R4;  <span class="cmt">// → 4</span>
+  <span class="kw">return</span> -<span class="num">1</span>;
 }
 
 <span class="cmt">// 设置角度（带 Subtrim 微调 + 延时防电流冲击）</span>
@@ -642,38 +410,80 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
   delayWithFace(motorCurrentDelay);  <span class="cmt">// 默认 20ms，防止多舵机同时吸电流造成 Brownout</span>
 }
 </div>
-
       <div class="hint-box">
-        <strong>Subtrim（微调）：</strong>每个舵机有独立的 ±90° 偏置校正值，通过串口命令 <code>subtrim 0 5</code>（0号舵机 +5°）实时调整，解决机械安装误差。
+        <strong>delayWithFace() 防 Brownout 原理：</strong>多舵机同时运动时瞬间电流很大，可能导致 ESP32-S2 重启。<code>delayWithFace(20)</code> 在每次舵机角度变更后等待 20ms，期间仍处理动画帧更新和 WebServer 请求，既防止 Brownout 又保持 UI 响应。
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ DISPLAY ============ -->
-    <div class="section" id="display">
-      <h2><span class="num">5</span>OLED 显示模块</h2>
-      <p class="desc">128×64 I2C OLED (SSD1306) 显示喵咪表情，与运动同步播放动画帧，同时支持 WiFi 信息滚动叠加层。</p>
+    <!-- 5. NVS -->
+    <div class="section" id="nvs">
+      <h2><span class="num">5</span>NVS 持久化存储</h2>
+      <p class="desc">使用 ESP32 Preferences 库将 Subtrim 校准值写入 Flash NVS 分区，重启后自动恢复，无需每次手动校准。</p>
+      <div class="card">
+        <h3><span class="icon">&#128190;</span>存储键值</h3>
+        <table class="tbl">
+          <thead><tr><th>键名</th><th>类型</th><th>范围</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">trim0 ~ trim7</td><td>int8_t</td><td>-90 ~ +90</td><td>各舵机 Subtrim 偏置值（度数）</td>
+          </tbody>
+        </table>
+      </div>
+      <div class="code-block">
+<span class="macro">#include</span> <Preferences.h>
+Preferences preferences;
 
+<span class="cmt">// 启动时从 Flash 读取校准值</span>
+<span class="type">void</span> <span class="fn">setup</span>() {
+  preferences.begin(<span class="str">"sesame"</span>, <span class="kw">false</span>);   <span class="cmt">// namespace: "sesame", ro 模式</span>
+  <span class="kw">for</span> (<span class="type">int</span> i = <span class="num">0</span>; i < <span class="num">8</span>; i++) {
+    <span class="type">char</span> key[<span class="num">8</span>];
+    snprintf(key, <span class="kw">sizeof</span>(key), <span class="str">"trim%d"</span>, i);
+    servoSubtrim[i] = preferences.getChar(key, <span class="num">0</span>);  <span class="cmt">// 默认 0</span>
+  }
+}
+
+<span class="cmt">// 保存单个舵机的 Subtrim 到 Flash</span>
+<span class="type">void</span> <span class="fn">saveSubtrim</span>(<span class="type">uint8_t</span> motor) {
+  <span class="type">char</span> key[<span class="num">8</span>];
+  snprintf(key, <span class="kw">sizeof</span>(key), <span class="str">"trim%d"</span>, motor);
+  preferences.putChar(key, servoSubtrim[motor]);
+}
+
+<span class="cmt">// 清除所有 Subtrim 并重置为 0</span>
+<span class="type">void</span> <span class="fn">eraseSubtrim</span>() {
+  preferences.clear();   <span class="cmt">// 擦除整个 "sesame" namespace</span>
+  <span class="kw">for</span> (<span class="type">int</span> i = <span class="num">0</span>; i < <span class="num">8</span>; i++) servoSubtrim[i] = <span class="num">0</span>;
+}
+</div>
+      <div class="hint-box success">
+        <strong>&#10004; 工作流程：</strong>串口校准 subtirm &#8594; <code>subtrim save</code> 导出代码片段 &#8594; 烧录时粘贴进源码。下次启动自动从 Flash 读取，无需手动命令。
+      </div>
+    </div>
+    <hr class="divider">
+
+    <!-- 6. DISPLAY -->
+    <div class="section" id="display">
+      <h2><span class="num">6</span>OLED 显示模块</h2>
+      <p class="desc">128&#215;64 I2C OLED (SSD1306) 显示喵咪表情，与运动同步播放动画帧，支持 WiFi 信息滚动叠加层。</p>
       <div class="grid-3">
         <div class="card">
-          <h3><span class="icon">🎨</span>显示分辨率</h3>
-          <p>128×64 像素，单色（黑白），I2C 地址 0x3C，400kHz 快速模式。</p>
+          <h3><span class="icon">&#127912;</span>显示分辨率</h3>
+          <p>128&#215;64 像素，单色（黑白），I2C 地址 0x3C，400kHz 快速模式。</p>
           <div class="tags" style="margin-top:10px">
             <span class="tag tag-blue">SSD1306_SWITCHCAPVCC</span>
             <span class="tag tag-blue">I2C @ 400kHz</span>
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">🖼️</span>位图存储</h3>
+          <h3><span class="icon">&#128444;</span>位图存储</h3>
           <p>所有表情位图以 <code>PROGMEM</code> 属性存入 Flash（~297KB），每帧 1024 字节。</p>
         </div>
         <div class="card">
-          <h3><span class="icon">🔄</span>动画帧率</h3>
+          <h3><span class="icon">&#128260;</span>动画帧率</h3>
           <p>每个表情可配置 1-7 FPS，通过 <code>faceFpsEntries</code> 数组查找，节省 CPU 开销。</p>
         </div>
       </div>
-
       <div class="code-block">
 <span class="macro">#define</span> SCREEN_WIDTH  <span class="num">128</span>
 <span class="macro">#define</span> SCREEN_HEIGHT <span class="num">64</span>
@@ -684,20 +494,17 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
 <span class="cmt">// 绘制一帧位图到 OLED</span>
 <span class="type">void</span> <span class="fn">updateFaceBitmap</span>(<span class="type">const unsigned char</span>* bitmap) {
   display.clearDisplay();
-  display.drawBitmap(<span class="num">0  display.drawBitmap(0, 0, bitmap, 128, 64, SSD1306_WHITE);
+  display.drawBitmap(<span class="num">0</span>, <span class="num">0</span>, bitmap, <span class="num">128</span>, <span class="num">64</span>, SSD1306_WHITE);
   display.display();
 }
 
-<span class="cmt">// 帧率管理器（每表情独立 FPS）</span>
-<span class="type">int</span> <span class="fn">getFaceFpsForName</span>(<span class="type">const</span> String& faceName) {
-  <span class="kw">for</span> (<span class="type">size_t</span> i = <span class="num">0</span>; i < faceFpsEntriesCount; i++) {
-    <span class="kw">if</span> (faceName.equalsIgnoreCase(faceFpsEntries[i].name))
-      <span class="kw">return</span> faceFpsEntries[i].fps;
-  }
-  <span class="kw">return</span> faceFps;  <span class="cmt">// 默认值</span>
-}
+<span class="cmt">// 动画帧更新（三种模式）</span>
+<span class="type">enum</span> FaceAnimMode : <span class="type">uint8_t</span> {
+  FACE_ANIM_LOOP = <span class="num">0</span>,      <span class="cmt">// 0&#8594;1&#8594;2&#8594;...&#8594;n&#8594;0 循环</span>
+  FACE_ANIM_ONCE = <span class="num">1</span>,     <span class="cmt">// 0&#8594;1&#8594;2&#8594;停末帧，不再动</span>
+  FACE_ANIM_BOOMERANG = <span class="num">2</span>   <span class="cmt">// 0&#8594;1&#8594;2&#8594;1&#8594;0&#8594;1&#8594;... 往复</span>
+};
 
-<span class="cmt">// 动画帧更新（三种模式：LOOP / ONCE / BOOMERANG）</span>
 <span class="type">void</span> <span class="fn">updateAnimatedFace</span>() {
   <span class="kw">if</span> (currentFaceFrameCount <= <span class="num">1</span>) <span class="kw">return</span>;
   <span class="type">unsigned long</span> now = millis();
@@ -705,23 +512,21 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
   <span class="type">unsigned long</span> interval = <span class="num">1000UL</span> / fps;
   <span class="kw">if</span> (now - lastFaceFrameMs >= interval) {
     lastFaceFrameMs = now;
-    <span class="cmt">// LOOP: 0→1→2→...→n→0  |  ONCE: 停末帧  |  BOOMERANG: 0→1→2→1→0</span>
+    <span class="cmt">// LOOP: 循环  |  ONCE: 停末帧  |  BOOMERANG: 往复</span>
     ...
   }
 }
 </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ MOVEMENT ============ -->
+    <!-- 7. MOVEMENT -->
     <div class="section" id="movement">
-      <h2><span class="num">6</span>运动模块</h2>
-      <p class="desc">15 种预设动作，包含 4 种连续运动（行走/后退/左转/右转）和 11 种一次性姿态动画。每个动作由一系列 setServoAngle() 序列组成。</p>
-
+      <h2><span class="num">7</span>运动模块</h2>
+      <p class="desc">18 种预设动作，包含 4 种连续运动（forward/backward/left/right）和 14 种一次性姿态动画。每个动作由一系列 <code>setServoAngle()</code> 序列组成。</p>
       <div class="grid-4">
         <div class="card">
-          <h3><span class="icon">🚶</span>连续运动</h3>
+          <h3><span class="icon">&#128694;</span>连续运动（4种）</h3>
           <p>按住方向键时循环执行，松开自动停止并回到站立姿态。</p>
           <div class="tags" style="margin-top:8px">
             <span class="tag tag-blue">forward</span>
@@ -731,16 +536,16 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">🧘</span>站姿 / 休息</h3>
-          <p>stand: 标准站立 idle 态；rest: 放低所有舵机到 90°。</p>
+          <h3><span class="icon">&#129496;</span>站姿 / 休息（2种）</h3>
+          <p>stand: 标准站立 idle 态；rest: 放低所有舵机到 90° 休息。</p>
           <div class="tags" style="margin-top:8px">
             <span class="tag tag-green">stand</span>
             <span class="tag tag-green">rest</span>
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">💃</span>舞蹈动作</h3>
-          <p>wave（挥手）/ dance（跳舞）/ swim（游泳）/ point（指向）。</p>
+          <h3><span class="icon">&#128131;</span>舞蹈动作（4种）</h3>
+          <p>wave / dance / swim / point。</p>
           <div class="tags" style="margin-top:8px">
             <span class="tag tag-yellow">wave</span>
             <span class="tag tag-yellow">dance</span>
@@ -749,8 +554,8 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">🎭</span>趣味动作</h3>
-          <p>pushup / bow / cute / freaky / worm / shake / shrug / dead / crab 共 9 种。</p>
+          <h3><span class="icon">&#127917;</span>趣味动作（9种）</h3>
+          <p>pushup / bow / cute / freaky / worm / shake / shrug / dead / crab。</p>
           <div class="tags" style="margin-top:8px">
             <span class="tag tag-red">pushup</span>
             <span class="tag tag-red">bow</span>
@@ -759,11 +564,9 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
           </div>
         </div>
       </div>
-
       <div class="hint-box">
-        <strong>pressingCheck 机制：</strong>连续运动（forward/backward/left/right）中使用 <code>pressingCheck(cmd, frameDelay)</code> 检测命令是否还在队列中，松开方向键立即停止，无需等待一个完整循环。
+        <strong>pressingCheck 机制：</strong>连续运动中使用 <code>pressingCheck(cmd, frameDelay)</code> 检测命令是否还在队列中，松开方向键立即停止，无需等待一个完整循环。
       </div>
-
       <div class="code-block">
 <span class="cmt">// 步行前进 - 交替抬腿步态（8 个相位 × walkCycles 次循环）</span>
 <span class="type">inline void</span> <span class="fn">runWalkPose</span>() {
@@ -777,10 +580,10 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
     <span class="kw">if</span> (!pressingCheck(<span class="str">"forward"</span>, frameDelay)) <span class="kw">return</span>;
     ...
   }
-  runStandPose(1);  <span class="cmt">// 完成后回到站立 idle</span>
+  runStandPose(1);
 }
 
-<span class="cmt">// 挥手动作 - 站立 → 抬腿 → 4次摆动 → 回站立</span>
+<span class="cmt">// 挥手动作</span>
 <span class="type">inline void</span> <span class="fn">runWavePose</span>() {
   runStandPose(0);
   setServoAngle(R4, 80); setServoAngle(L3, 180);
@@ -789,54 +592,50 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
     setServoAngle(L3, 100); delayWithFace(300);
   }
   runStandPose(1);
-  <span class="kw">if</span> (currentCommand == <span class="str">"wave"</span>) currentCommand = <span class="str">""</span>;  <span class="cmt">// 自动清除命令</span>
+  <span class="kw">if</span> (strcmp(currentCommand, <span class="str">"wave"</span>) == <span class="num">0</span>) currentCommand[<span class="num">0</span>] = <span class="str">'\0'</span>;
 }
 </div>
-
       <div class="card">
-        <h3><span class="icon">🐾</span>步态逻辑图（步行前进）</h3>
+        <h3><span class="icon">&#129444;</span>步态逻辑图（步行前进）</h3>
         <div class="flow" style="margin-top:12px">
           <div class="flow-item blue">初始站姿</div>
-          <div class="flow-arrow">→</div>
+          <div class="flow-arrow">&#8594;</div>
           <div class="flow-item green">相位1: R3+L4抬<br><small>R1+R2落</small></div>
-          <div class="flow-arrow">→</div>
+          <div class="flow-arrow">&#8594;</div>
           <div class="flow-item yellow">相位2: L2+R4抬<br><small>L1+R3落</small></div>
-          <div class="flow-arrow">→</div>
+          <div class="flow-arrow">&#8594;</div>
           <div class="flow-item blue">... 循环 N 次</div>
-          <div class="flow-arrow">→</div>
+          <div class="flow-arrow">&#8594;</div>
           <div class="flow-item green">回到站立</div>
         </div>
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ API ============ -->
+    <!-- 8. API -->
     <div class="section" id="api">
-      <h2><span class="num">7</span>HTTP API 接口</h2>
-      <p class="desc">7 个 HTTP 端点，覆盖传统 URL 参数接口和现代 JSON API，支持网络远程控制和外部系统集成。</p>
-
+      <h2><span class="num">8</span>HTTP API 接口</h2>
+      <p class="desc">9 个 HTTP 端点，覆盖传统 URL 参数接口和现代 JSON API，支持网络远程控制和外部系统集成。</p>
       <div class="card">
-        <h3><span class="icon">🔗</span>端点列表</h3>
+        <h3><span class="icon">&#128279;</span>端点列表</h3>
         <table class="tbl">
           <thead><tr><th>端点</th><th>方法</th><th>说明</th></tr></thead>
           <tbody>
             <tr><td class="mono">/</td><td>GET</td><td>返回 Web 控制界面 HTML</td></tr>
             <tr><td class="mono">/cmd?go=[dir]</td><td>GET</td><td>连续运动（forward/backward/left/right）</td></tr>
-            <tr><td class="mono">/cmd?pose=[name]</td><td>GET</td><td>触发单次姿态动画</td></tr>
+            <tr><td class="mono">/cmd?pose=[name]</td><td>GET</td><td>触发单次姿态动画（18种动作）</td></tr>
             <tr><td class="mono">/cmd?stop=1</td><td>GET</td><td>立即停止当前运动</td></tr>
-            <tr><td class="mono">/cmd?motor=X&value=Y</td><td>GET</td><td>控制单个舵机角度（0-180°）</td></tr>
-            <tr><td class="mono">/api/status</td><td>GET</td><td>JSON 状态查询</td></tr>
-            <tr><td class="mono">/api/command</td><td>POST</td><td>JSON 命令接口（支持 face-only）</td></tr>
-            <tr><td class="mono">/getSettings</td><td>GET</td><td>获取运行参数</td></tr>
+            <tr><td class="mono">/cmd?motor=X&value=Y</td><td>GET</td><td>控制单个舵机角度（支持数字索引或命名 R1-L4）</td></tr>
+            <tr><td class="mono">/api/status</td><td>GET</td><td>JSON 状态查询（命令/表情/网络状态）</td></tr>
+            <tr><td class="mono">/api/command</td><td>POST</td><td>JSON 命令接口（支持纯表情更新 face-only）</td></tr>
+            <tr><td class="mono">/getSettings</td><td>GET</td><td>获取运行参数（frameDelay/walkCycles/motorCurrentDelay）</td></tr>
             <tr><td class="mono">/setSettings</td><td>GET</td><td>设置运行参数</td></tr>
           </tbody>
         </table>
       </div>
-
       <div class="grid-3">
         <div class="card">
-          <h3><span class="icon">📡</span>JSON API (POST)</h3>
+          <h3><span class="icon">&#128225;</span>JSON API (POST)</h3>
           <div class="code-block" style="font-size:11px">
 { <span class="str">"command"</span>: <span class="str">"wave"</span>, <span class="str">"face"</span>: <span class="str">"happy"</span> }
 <span class="cmt">// 回复:</span>
@@ -844,7 +643,7 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">😊</span>纯表情更新</h3>
+          <h3><span class="icon">&#128578;</span>纯表情更新（face-only）</h3>
           <div class="code-block" style="font-size:11px">
 { <span class="str">"face"</span>: <span class="str">"happy"</span> }
 <span class="cmt">// 仅更新 OLED 表情，不触发动作</span>
@@ -852,10 +651,9 @@ ESP32PWM::allocateTimer(<span class="num">3</span>);
           </div>
         </div>
         <div class="card">
-          <h3><span class="icon">📊</span>状态查询</h3>
+          <h3><span class="icon">&#128202;</span>状态查询</h3>
           <div class="code-block" style="font-size:11px">
 GET /api/status
-<span class="cmt">// 回复:</span>
 {
   <span class="str">"currentCommand"</span>: <span class="str">"forward"</span>,
   <span class="str">"currentFace"</span>: <span class="str">"walk"</span>,
@@ -867,74 +665,57 @@ GET /api/status
         </div>
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ WEB UI ============ -->
+    <!-- 9. WEB UI -->
     <div class="section" id="webui">
-      <h2><span class="num">8</span>Web 控制界面</h2>
-      <p class="desc">嵌入式 HTML/CSS/JS（约 27KB），响应式设计，支持桌面/移动端，提供方向 D-pad、姿态按钮、游戏手柄和参数设置面板。</p>
-
+      <h2><span class="num">9</span>Web 控制界面</h2>
+      <p class="desc">嵌入式 HTML/CSS/JS（~30KB），响应式设计，支持桌面/移动端，提供方向 D-pad、姿态按钮、游戏手柄和参数设置面板。内置于 <code>captive-portal.h</code> 中随固件一起烧录。</p>
       <div class="grid-3">
         <div class="card">
-          <h3><span class="icon">🕹️</span>D-Pad 方向控制</h3>
+          <h3><span class="icon">&#127918;</span>D-Pad 方向控制</h3>
           <p>上/下/左右方向键，支持 <code>mousedown/mouseup</code> 和 <code>ontouchstart/ontouchend</code> 两种事件，长按连续行走，松开自动 stop。</p>
         </div>
         <div class="card">
-          <h3><span class="icon">🎮</span>游戏手柄支持</h3>
+          <h3><span class="icon">&#127928;</span>游戏手柄支持</h3>
           <p>Web Gamepad API，16 个按钮绑定动作映射，D-pad 控制行走方向轴，摇杆阈值 0.5，轮询间隔 80ms。</p>
         </div>
         <div class="card">
-          <h3><span class="icon">⚙️</span>设置面板</h3>
+          <h3><span class="icon">&#9881;</span>设置面板</h3>
           <p>实时调整 frameDelay / walkCycles / motorCurrentDelay，支持主题颜色切换（9 种预设 + 自定义），配置保存到浏览器 localStorage。</p>
         </div>
         <div class="card">
-          <h3><span class="icon">🎨</span>主题定制</h3>
+          <h3><span class="icon">&#127912;</span>主题定制</h3>
           <p>CSS 变量 <code>--content-color</code> 控制橙色/青色/蓝色/绿色等 8 种主题，滑块颜色跟随主题实时变化。</p>
         </div>
         <div class="card">
-          <h3><span class="icon">🔒</span>命令队列</h3>
+          <h3><span class="icon">&#128274;</span>命令队列</h3>
           <p>最多 3 个命令排队（FIFO），防止频繁请求导致 ESP32 过载，超限后拒绝接收新命令。</p>
         </div>
         <div class="card">
-          <h3><span class="icon">📱</span>响应式布局</h3>
+          <h3><span class="icon">&#128241;</span>响应式布局</h3>
           <p>桌面端双列布局，移动端单列堆叠，通过媒体查询 <code>min-width: 1024px</code> 切换。</p>
         </div>
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ FACES ============ -->
+    <!-- 10. FACES -->
     <div class="section" id="faces">
-      <h2><span class="num">9</span>表情系统</h2>
+      <h2><span class="num">10</span>表情系统</h2>
       <p class="desc">26+ 表情通过 <code>FACE_LIST</code> 宏统一注册，每表情 1-6 帧，支持三种动画模式：LOOP（循环）/ ONCE（一次）/ BOOMERANG（往复）。</p>
-
       <div class="card">
-        <h3><span class="icon">📋</span>表情分类</h3>
+        <h3><span class="icon">&#128203;</span>表情分类</h3>
         <table class="tbl">
           <thead><tr><th>分类</th><th>表情名称</th><th>说明</th></tr></thead>
           <tbody>
-            <tr><td>运动表情</td>
-              <td>walk, rest, stand, swim, dance, wave, point, pushup, bow, cute, freaky, worm, shake, shrug, dead, crab</td>
-              <td>与对应动作同步播放</td>
-            </tr>
-            <tr><td>对话表情</td>
-              <td>happy, sad, angry, surprised, sleepy, love, excited, confused, thinking</td>
-              <td>用于语音助手集成</td>
-            </tr>
-            <tr><td>对话动画版</td>
-              <td>talk_happy, talk_sad, talk_angry, talk_surprised, talk_sleepy, talk_love, talk_excited, talk_confused, talk_thinking</td>
-              <td>张嘴版，用于唇音同步</td>
-            </tr>
-            <tr><td>特殊</td>
-              <td>default, idle, idle_blink</td>
-              <td>默认/空闲呼吸/眨眼</td>
-            </tr>
+            <tr><td>运动表情</td><td>walk, rest, stand, swim, dance, wave, point, pushup, bow, cute, freaky, worm, shake, shrug, dead, crab</td><td>与对应动作同步播放</td></tr>
+            <tr><td>对话表情</td><td>happy, sad, angry, surprised, sleepy, love, excited, confused, thinking</td><td>用于语音助手集成</td></tr>
+            <tr><td>对话动画版</td><td>talk_happy, talk_sad, talk_angry, talk_surprised, talk_sleepy, talk_love, talk_excited, talk_confused, talk_thinking</td><td>张嘴版，用于唇音同步</td></tr>
+            <tr><td>特殊</td><td>default, idle, idle_blink</td><td>默认/空闲呼吸/眨眼</td></tr>
           </tbody>
         </table>
       </div>
-
       <div class="code-block">
 <span class="cmt">// 表情注册：只需在 FACE_LIST 加一行 X(名字)，位图自动关联</span>
 <span class="macro">#define</span> FACE_LIST \
@@ -960,19 +741,16 @@ setFaceWithMode(<span class="str">"happy"</span>, FACE_ANIM_BOOMERANG);
 <span class="cmt">// 纯切换（不指定模式，保持当前）</span>
 setFace(<span class="str">"angry"</span>);
 </div>
-
       <div class="hint-box">
-        <strong>添加自定义表情流程：</strong>① 用 Kaomoji 找表情图片 → ② 用 <code>image2cpp</code> 生成 128×64 位图代码 → ③ 在 <code>face-bitmaps.h</code> 中添加名称到 <code>FACE_LIST</code> 并粘贴数组 → ④ 在 <code>faceFpsEntries</code> 注册帧率。
+        <strong>添加自定义表情流程：</strong>&#12914; 用 Kaomoji 找表情图片 &#8594; &#12825; 用 <code>image2cpp</code> 生成 128&#215;64 位图代码 &#8594; &#12826; 在 <code>face-bitmaps.h</code> 中添加名称到 <code>FACE_LIST</code> 并粘贴数组 &#8594; &#12827; 在 <code>faceFpsEntries</code> 注册帧率。
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ IDLE ============ -->
+    <!-- 11. IDLE -->
     <div class="section" id="idle">
-      <h2><span class="num">10</span>空闲动画系统</h2>
+      <h2><span class="num">11</span>空闲动画系统</h2>
       <p class="desc">当机器人 30 秒无操作时自动进入空闲模式，显示呼吸动画 + 随机眨眼（含 30% 概率双眨眼），有输入时立即退出。</p>
-
       <div class="code-block">
 <span class="cmt">// 进入空闲：idle 表情 + BOOMERANG 动画</span>
 <span class="type">void</span> <span class="fn">enterIdle</span>() {
@@ -985,7 +763,8 @@ setFace(<span class="str">"angry"</span>);
 <span class="type">void</span> <span class="fn">updateIdleBlink</span>() {
   <span class="kw">if</span> (!idleActive) <span class="kw">return</span>;
   <span class="kw">if</span> (!idleBlinkActive && millis() >= nextIdleBlinkMs) {
-    idleBlinkActive = <span class="kw">true</span>;
+    idleBlinkActive
+= <span class="kw">true</span>;
     <span class="kw">if</span> (idleBlinkRepeatsLeft == <span class="num">0</span> && random(<span class="num">0</span>, <span class="num">100</span>) < <span class="num">30</span>)
       idleBlinkRepeatsLeft = <span class="num">1</span>;  <span class="cmt">// 30% 概率双眨眼</span>
     setFaceWithMode(<span class="str">"idle_blink"</span>, FACE_ANIM_ONCE);
@@ -1001,27 +780,24 @@ setFace(<span class="str">"angry"</span>);
   }
 }
 </div>
-
       <div class="flow" style="margin-top:14px">
         <div class="flow-item green">30秒无输入</div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item yellow">idle 呼吸动画<br><small>(BOOMERANG)</small></div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item blue">3-7秒随机眨眼<br><small>30%双眨眼</small></div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item yellow">idle 恢复</div>
-        <div class="flow-arrow">→</div>
+        <div class="flow-arrow">&#8594;</div>
         <div class="flow-item green">...循环</div>
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ SERIAL CLI ============ -->
+    <!-- 12. SERIAL CLI -->
     <div class="section" id="serial">
-      <h2><span class="num">11</span>串口 CLI 调试</h2>
+      <h2><span class="num">12</span>串口 CLI 调试</h2>
       <p class="desc">115200 波特率，支持单舵机控制、subtrim 微调校准、动作快捷命令，适合通电测试和舵机位置调试。</p>
-
       <div class="code-block">
 <span class="cmt">// 单舵机角度控制</span>
 <span class="num">3</span> <span class="num">90</span>    <span class="cmt">// 3号舵机转到 90°</span>
@@ -1036,25 +812,33 @@ rn wf            <span class="cmt">// forward  (同 "run walk")</span>
 rn wv            <span class="cmt">// wave</span>
 rn dn            <span class="cmt">// dance</span>
 rn cb            <span class="cmt">// crab</span>
+rn sw            <span class="cmt">// swim</span>
+rn pt            <span class="cmt">// point</span>
+rn pu            <span class="cmt">// pushup</span>
+rn bw            <span class="cmt">// bow</span>
+rn ct            <span class="cmt">// cute</span>
+rn fk            <span class="cmt">// freaky</span>
+rn wm            <span class="cmt">// worm</span>
+rn sk            <span class="cmt">// shake</span>
+rn sg            <span class="cmt">// shrug</span>
+rn dd            <span class="cmt">// dead</span>
 </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ GAMEPAD ============ -->
+    <!-- 13. GAMEPAD -->
     <div class="section" id="gamepad">
-      <h2><span class="num">12</span>游戏手柄支持</h2>
+      <h2><span class="num">13</span>游戏手柄支持</h2>
       <p class="desc">Web Gamepad API，16 按钮全映射，标准手柄布局（Xbox/PlayStation 通用），D-pad 轴向支持移动，左摇杆 + 右摇臂方向检测。</p>
-
       <div class="card">
-        <h3><span class="icon">🎮</span>按钮映射表</h3>
+        <h3><span class="icon">&#127928;</span>按钮映射表</h3>
         <table class="tbl">
           <thead><tr><th>按钮</th><th>动作</th><th>按钮</th><th>动作</th></tr></thead>
           <tbody>
-            <tr><td>0 (A/×)</td><td>stand</td><td>8 (Back)</td><td>stop</td></tr>
-            <tr><td>1 (B/○)</td><td>wave</td><td>9 (Start)</td><td>rest</td></tr>
-            <tr><td>2 (X/□)</td><td>dance</td><td>10 (L3)</td><td>cute</td></tr>
-            <tr><td>3 (Y/△)</td><td>swim</td><td>11 (R3)</td><td>freaky</td></tr>
+            <tr><td>0 (A/&#215;)</td><td>stand</td><td>8 (Back)</td><td>stop</td></tr>
+            <tr><td>1 (B/&#9675;)</td><td>wave</td><td>9 (Start)</td><td>rest</td></tr>
+            <tr><td>2 (X/&#9633;)</td><td>dance</td><td>10 (L3)</td><td>cute</td></tr>
+            <tr><td>3 (Y/&#9651;)</td><td>swim</td><td>11 (R3)</td><td>freaky</td></tr>
             <tr><td>4 (LB/L1)</td><td>point</td><td>D-pad Up</td><td>forward (松停止)</td></tr>
             <tr><td>5 (RB/R1)</td><td>pushup</td><td>D-pad Down</td><td>backward (松停止)</td></tr>
             <tr><td>6 (LT/L2)</td><td>bow</td><td>D-pad Left</td><td>left (松停止)</td></tr>
@@ -1063,14 +847,12 @@ rn cb            <span class="cmt">// crab</span>
         </table>
       </div>
     </div>
-
     <hr class="divider">
 
-    <!-- ============ CORE LOOP ============ -->
+    <!-- 14. CORE LOOP -->
     <div class="section" id="loop">
-      <h2><span class="num">13</span>核心 Loop 解析</h2>
+      <h2><span class="num">14</span>核心 Loop 解析</h2>
       <p class="desc">单线程事件循环，每次迭代依次处理：DNS 请求、Web 客户端、动画帧、眨眼、WiFi 滚动信息、串口输入、命令分发。</p>
-
       <div class="code-block">
 <span class="type">void</span> <span class="fn">loop</span>() {
   dnsServer.processNextRequest();      <span class="cmt">// 1. Captive Portal DNS</span>
@@ -1080,17 +862,16 @@ rn cb            <span class="cmt">// crab</span>
   updateWifiInfoScroll();              <span class="cmt">// 5. OLED WiFi 信息滚动</span>
 
   <span class="cmt">// 6. 命令分发（currentCommand 由 HTTP/串口/手柄设置）</span>
-  <span class="kw">if</span> (currentCommand != <span class="str">""</span>) {
-    <span class="kw">if</span>      (cmd == <span class="str">"forward"</span>)  runWalkPose();
-    <span class="kw">else if</span> (cmd == <span class="str">"backward"</span>) runWalkBackward();
-    <span class="kw">else if</span> (cmd == <span class="str">"left"</span>)     runTurnLeft();
-    <span class="kw">else if</span> (cmd == <span class="str">"right"</span>)    runTurnRight();
-    <span class="kw">else if</span> (cmd == <span class="str">"rest"</span>)     { runRestPose(); currentCommand=<span class="str">""</span>; }
-    <span class="kw">else if</span> (cmd == <span class="str">"wave"</span>)     runWavePose();
-    <span class="kw">else if</span> (cmd == <span class="str">"dance"</span>)    runDancePose();
-    <span class="kw">else if</span> (cmd == <span class="str">"pushup"</span>)   runPushupPose();
-    <span class="kw">else if</span> (cmd == <span class="str">"dead"</span>)    runDeadPose();
-    <span class="cmt">// ... 共 15 种动作</span>
+  <span class="kw">if</span> (currentCommand[0] != <span class="str">'\0'</span>) {
+    <span class="kw">if</span>      (strcmp(cmd, <span class="str">"forward"</span>)  == <span class="num">0</span>) runWalkPose();
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"backward"</span>) == <span class="num">0</span>) runWalkBackward();
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"left"</span>)     == <span class="num">0</span>) runTurnLeft();
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"right"</span>)    == <span class="num">0</span>) runTurnRight();
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"rest"</span>)     == <span class="num">0</span>) { runRestPose(); currentCommand[<span class="num">0</span>]=<span class="str">'\0'</span>; }
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"wave"</span>)     == <span class="num">0</span>) runWavePose();
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"dance"</span>)    == <span class="num">0</span>) runDancePose();
+    <span class="kw">else if</span> (strcmp(cmd, <span class="str">"dead"</span>)    == <span class="num">0</span>) runDeadPose();
+    <span class="cmt">// ... 共 18 种动作</span>
   }
 
   <span class="cmt">// 7. 串口 CLI（手动舵机/校准/动作）</span>
@@ -1098,21 +879,217 @@ rn cb            <span class="cmt">// crab</span>
 }
 </div>
     </div>
+    <hr class="divider">
+
+    <!-- 15. DEBUG -->
+    <div class="section" id="debug">
+      <h2><span class="num">15</span>调试工具</h2>
+      <p class="desc"><code>debugging-firmware/</code> 目录下有一个独立的舵机测试工具，可单独烧录用于硬件调试，不影响主固件。</p>
+      <div class="card">
+        <h3><span class="icon">&#128270;</span>sesame-motor-tester.ino</h3>
+        <p>独立舵机测试固件，用于验证：</p>
+        <div class="tags" style="margin-top:10px">
+          <span class="tag tag-blue">舵机引脚接线是否正确</span>
+          <span class="tag tag-blue">PWM 信号是否正常</span>
+          <span class="tag tag-blue">单舵机运动测试</span>
+          <span class="tag tag-blue">所有舵机同步测试</span>
+        </div>
+        <p style="margin-top:12px">使用方法：将 <code>sesame-motor-tester.ino</code> 复制到新目录，用 Arduino IDE 打开，烧录到 ESP32-S2，通过串口监视器发送命令控制单个或全部舵机。</p>
+      </div>
+    </div>
+    <hr class="divider">
+
+    <!-- 16. TROUBLESHOOTING -->
+    <div class="section" id="trouble">
+      <h2><span class="num">16</span>故障排查</h2>
+      
+      <div class="ts-item">
+        <div class="ts-problem" onclick="toggleTs(this)">
+          &#128545; 舵机抖动/乱转 <span class="arrow">&#9660;</span>
+        </div>
+        <div class="ts-solution">
+          <strong>可能原因：</strong>ESP32Servo 版本问题。新版本 v3.2.0 有定时器分配 bug。<br>
+          <strong>解决：</strong>降级到 v3.0.9：<code>Arduino IDE > 库管理器 > ESP32Servo > 选择 3.0.9 版本</code>
+        </div>
+      </div>
+
+      <div class="ts-item">
+        <div class="ts-problem" onclick="toggleTs(this)">
+          &#128546; ESP32 重启（Brownout）<span class="arrow">&#9660;</span>
+        </div>
+        <div class="ts-solution">
+          <strong>可能原因：</strong>多舵机同时运动导致瞬间电流过大，ESP32 电源不足。<br>
+          <strong>解决：</strong>增大 <code>motorCurrentDelay</code> 参数（默认 20ms），或在动作序列中增加 <code>delayWithFace()</code> 延时，给舵机留出稳定时间。
+        </div>
+      </div>
+
+      <div class="ts-item">
+        <div class="ts-problem" onclick="toggleTs(this)">
+          &#128543; OLED 不显示<span class="arrow">&#9660;</span>
+        </div>
+        <div class="ts-solution">
+          <strong>检查项：</strong><br>
+          1. I2C 地址是否为 0x3C（有些 OLED 是 0x78 或 0x7A）<br>
+          2. GPIO 33/35 是否接线正确（SDA=33, SCL=35）<br>
+          3. OLED 是否有物理损坏，尝试换一个<br>
+          4. 串口监视器查看 <code>SSD1306 allocation failed</code> 错误信息
+        </div>
+      </div>
+
+      <div class="ts-item">
+        <div class="ts-problem" onclick="toggleTs(this)">
+          &#128544; WiFi 连不上<span class="arrow">&#9660;</span>
+        </div>
+        <div class="ts-solution">
+          <strong>检查项：</strong><br>
+          1. 确保搜索到 <code>Sesame-Controller</code> 热点<br>
+          2. 密码是否正确：<code>12345678</code><br>
+          3. 部分手机需要先连接 WiFi，再打开浏览器<br>
+          4. 尝试访问 <code>http://192.168.4.1</code> 而不只是任意网站
+        </div>
+      </div>
+
+      <div class="ts-item">
+        <div class="ts-problem" onclick="toggleTs(this)">
+          &#128549; 机器人走路歪斜<span class="arrow">&#9660;</span>
+        </div>
+        <div class="ts-solution">
+          <strong>解决：</strong>使用串口校准 Subtrim<br>
+          1. 打开串口监视器（115200 波特率）<br>
+          2. 发送 <code>3 90</code>（3号舵机转到90°）<br>
+          3. 观察该舵机对应的腿是否在正确的中位<br>
+          4. 发送 <code>subtrim 3 5</code>（如果歪了 +5°）微调<br>
+          5. 重复直到所有舵机中位正确<br>
+          6. 发送 <code>subtrim save</code> 保存到代码
+        </div>
+      </div>
+
+      <div class="ts-item">
+        <div class="ts-problem" onclick="toggleTs(this)">
+          &#128552; captive portal 不自动弹出<span class="arrow">&#9660;</span>
+        </div>
+        <div class="ts-solution">
+          <strong>说明：</strong>部分 iOS/Android 设备会屏蔽强制门户。可手动打开浏览器访问 <code>http://neverssl.com</code> 或 <code>http://connectivitycheck.gstatic.com</code> 触发跳转。<br>
+          <strong>备用方案：</strong>直接访问 <code>http://192.168.4.1</code>
+        </div>
+      </div>
+    </div>
+    <hr class="divider">
+
+    <!-- 17. QUICK REF -->
+    <div class="section" id="quickref">
+      <h2><span class="num">17</span>快捷命令速查</h2>
+      <p class="desc">串口 CLI 和 HTTP API 常用命令快速参考。</p>
+      
+      <div class="quick-ref">
+        <h3>&#127936; 串口命令（115200 波特率）</h3>
+        <div class="quick-ref-grid">
+          <div class="qr-item"><div class="cmd">3 90</div><div class="desc">3号舵机转90°</div></div>
+          <div class="qr-item"><div class="cmd">all 90</div><div class="desc">所有舵机转90°</div></div>
+          <div class="qr-item"><div class="cmd">subtrim 0 5</div><div class="desc">0号舵机+5°校准</div></div>
+          <div class="qr-item"><div class="cmd">subtrim</div><div class="desc">查看所有校准值</div></div>
+          <div class="qr-item"><div class="cmd">subtrim save</div><div class="desc">导出校准代码</div></div>
+          <div class="qr-item"><div class="cmd">subtrim reset</div><div class="desc">重置所有校准</div></div>
+          <div class="qr-item"><div class="cmd">rn wf</div><div class="desc">前进（快捷）</div></div>
+          <div class="qr-item"><div class="cmd">rn wv</div><div class="desc">挥手（快捷）</div></div>
+          <div class="qr-item"><div class="cmd">rn dn</div><div class="desc">跳舞（快捷）</div></div>
+          <div class="qr-item"><div class="cmd">run walk</div><div class="desc">前进（完整）</div></div>
+          <div class="qr-item"><div class="cmd">run rest</div><div class="desc">休息姿态</div></div>
+          <div class="qr-item"><div class="cmd">run stand</div><div class="desc">站立姿态</div></div>
+        </div>
+      </div>
+
+      <div class="quick-ref">
+        <h3>&#128279; HTTP API</h3>
+        <div class="quick-ref-grid">
+          <div class="qr-item"><div class="cmd">/cmd?go=forward</div><div class="desc">前进</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?go=backward</div><div class="desc">后退</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?go=left</div><div class="desc">左转</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?go=right</div><div class="desc">右转</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?pose=wave</div><div class="desc">挥手动作</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?pose=dance</div><div class="desc">跳舞动作</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?stop=1</div><div class="desc">停止运动</div></div>
+          <div class="qr-item"><div class="cmd">/cmd?motor=3&value=90</div><div class="desc">3号舵机转90°</div></div>
+          <div class="qr-item"><div class="cmd">/api/status</div><div class="desc">查询状态(JSON)</div></div>
+          <div class="qr-item"><div class="cmd">/getSettings</div><div class="desc">获取参数(JSON)</div></div>
+          <div class="qr-item"><div class="cmd">/setSettings?frameDelay=100</div><div class="desc">设置参数</div></div>
+          <div class="qr-item"><div class="cmd">POST /api/command {face:"happy"}</div><div class="desc">更新表情(JSON)</div></div>
+        </div>
+      </div>
+    </div>
 
   </div>
 </div>
 
+<!-- BACK TO TOP -->
+<button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">&#8593;</button>
+
+<!-- FOOTER -->
+<div class="footer">
+  Sesame Robot Firmware Analysis &#183; <a href="https://github.com/dorianborian/sesame-robot" target="_blank">dorianborian/sesame-robot</a> &#183; 最后更新: 2026-05-11
+</div>
+
 <script>
+// Search index
+const sections = [
+  {id:'overview', title:'项目总览', keywords:['总览','文件','统计']},
+  {id:'arch', title:'系统架构', keywords:['架构','层次','硬件','驱动']},
+  {id:'wifi', title:'WiFi/网络', keywords:['WiFi','AP','热点','DNS','mDNS',' captive']},
+  {id:'servo', title:'舵机控制', keywords:['舵机','GPIO','PWM','MG90','ESP32Servo']},
+  {id:'nvs', title:'NVS持久化', keywords:['NVS','Flash','Preferences','subtrim','校准']},
+  {id:'display', title:'OLED显示', keywords:['OLED','SSD1306','I2C','表情','位图','动画']},
+  {id:'movement', title:'运动模块', keywords:['运动','行走','步态','forward','walk','wave']},
+  {id:'api', title:'HTTP API', keywords:['API','REST','JSON','endpoint','端点']},
+  {id:'webui', title:'Web控制界面', keywords:['Web','UI','HTML','CSS','JS','游戏手柄']},
+  {id:'faces', title:'表情系统', keywords:['表情','face','bitmap','动画','LOOP','ONCE','BOOMERANG']},
+  {id:'idle', title:'空闲动画', keywords:['idle','空闲','眨眼','blink']},
+  {id:'serial', title:'串口CLI', keywords:['串口','CLI','Serial','调试']},
+  {id:'gamepad', title:'游戏手柄', keywords:['游戏手柄','Gamepad','按钮','Xbox','PlayStation']},
+  {id:'loop', title:'核心Loop', keywords:['loop','事件循环','命令分发']},
+  {id:'debug', title:'调试工具', keywords:['调试','motor-tester','硬件测试']},
+  {id:'trouble', title:'故障排查', keywords:['故障','排查','问题','解决','抖动','Brownout']},
+  {id:'quickref', title:'快捷命令', keywords:['快捷','命令','速查','reference']},
+];
+
 function scrollTo(id) {
   document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
-  // Update active nav
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(el => {
     if (el.getAttribute('onclick')?.includes(id)) el.classList.add('active');
   });
+  // Close search results
+  document.getElementById('searchResults').classList.remove('show');
+  document.getElementById('searchInput').value = '';
 }
 
-// Highlight active section on scroll
+function handleSearch(query) {
+  const results = document.getElementById('searchResults');
+  if (!query.trim()) { results.classList.remove('show'); return; }
+  
+  const q = query.toLowerCase();
+  const matches = sections.filter(s => 
+    s.title.toLowerCase().includes(q) || 
+    s.keywords.some(k => k.toLowerCase().includes(q))
+  );
+  
+  if (matches.length === 0) { results.classList.remove('show'); return; }
+  
+  results.innerHTML = matches.map(m => 
+    '<div class="search-result-item" onclick="scrollTo(\'' + m.id + '\')">' +
+    '<div class="section-name">' + m.title + '</div>' +
+    '<div>' + query + '</div></div>'
+  ).join('');
+  results.classList.add('show');
+}
+
+// Close search on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) {
+    document.getElementById('searchResults').classList.remove('show');
+  }
+});
+
+// Active section tracking
 const observer = new IntersectionObserver(entries => {
   entries.forEach(entry => {
     if (entry.isIntersecting) {
@@ -1124,8 +1101,18 @@ const observer = new IntersectionObserver(entries => {
     }
   });
 }, { threshold: 0.2 });
-
 document.querySelectorAll('.section').forEach(s => observer.observe(s));
+
+// Back to top button
+window.addEventListener('scroll', () => {
+  document.getElementById('backToTop').classList.toggle('show', window.scrollY > 400);
+});
+
+// Troubleshooting toggle
+function toggleTs(el) {
+  el.classList.toggle('open');
+  el.nextElementSibling.classList.toggle('open');
+}
 </script>
 
 </body>
