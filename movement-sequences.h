@@ -44,7 +44,7 @@ extern void setFaceMode(FaceAnimMode mode);
 extern void setFaceWithMode(const char* faceName, FaceAnimMode mode);
 extern void delayWithFace(unsigned long ms);
 extern void enterIdle();
-extern bool pressingCheck(String cmd, int ms);
+extern bool pressingCheck(const char* cmd, int ms);
 
 // Pose/animation prototypes
 void runRestPose();

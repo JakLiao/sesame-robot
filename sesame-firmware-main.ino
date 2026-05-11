@@ -10,6 +10,7 @@
 #include "face-bitmaps.h"
 #include "movement-sequences.h"
 #include "captive-portal.h"
+#include <strings.h>  // strcasecmp (POSIX, not in standard C)
 
 // --- Access Point Configuration ---
 // This is the network the Robot will create
@@ -72,12 +73,12 @@ bool firstInputReceived = false;
 bool showingWifiInfo = false;
 int wifiScrollPos = 0;
 unsigned long lastWifiScrollMs = 0;
-String wifiInfoText = "";
+char wifiInfoText[256] = {0};
 
 // Network Mode
 bool networkConnected = false;
 IPAddress networkIP;
-String deviceHostname = "sesame-robot";
+const char* deviceHostname = "sesame-robot";
 
 // Servo Pins for Distro Board
 // ======================================================================
@@ -188,7 +189,7 @@ void enterIdle();
 void exitIdle();
 void updateIdleBlink();
 int getFaceFpsForName(const char* faceName);
-bool pressingCheck(String cmd, int ms);
+bool pressingCheck(const char* cmd, int ms);
 void handleGetSettings();
 void handleSetSettings();
 void handleGetStatus();
@@ -243,12 +244,10 @@ void handleCommandWeb() {
 }
 
 void handleGetSettings() {
-  String json = "{";
-  json += "\"frameDelay\":" + String(frameDelay) + ",";
-  json += "\"walkCycles\":" + String(walkCycles) + ",";
-  json += "\"motorCurrentDelay\":" + String(motorCurrentDelay) + ",";
-  json += "\"faceFps\":" + String(faceFps);
-  json += "}";
+  char json[128];
+  snprintf(json, sizeof(json), 
+           "{\"frameDelay\":%d,\"walkCycles\":%d,\"motorCurrentDelay\":%d,\"faceFps\":%d}",
+           frameDelay, walkCycles, motorCurrentDelay, faceFps);
   server.send(200, "application/json", json);
 }
 
@@ -262,15 +261,24 @@ void handleSetSettings() {
 
 // API endpoint for network clients to get robot status
 void handleGetStatus() {
-  String json = "{";
-  json += "\"currentCommand\":\"" + String(currentCommand) + "\",";
-  json += "\"currentFace\":\"" + String(currentFaceName) + "\",";
-  json += "\"networkConnected\":" + String(networkConnected ? "true" : "false") + ",";
-  json += "\"apIP\":\"" + WiFi.softAPIP().toString() + "\"";
+  char json[256];
+  char apIPStr[16];
+  char networkIPStr[16];
+  
+  IPAddress apIP = WiFi.softAPIP();
+  snprintf(apIPStr, sizeof(apIPStr), "%d.%d.%d.%d", apIP[0], apIP[1], apIP[2], apIP[3]);
+  
   if (networkConnected) {
-    json += ",\"networkIP\":\"" + networkIP.toString() + "\"";
+    snprintf(networkIPStr, sizeof(networkIPStr), "%d.%d.%d.%d", 
+             networkIP[0], networkIP[1], networkIP[2], networkIP[3]);
+    snprintf(json, sizeof(json),
+             "{\"currentCommand\":\"%s\",\"currentFace\":\"%s\",\"networkConnected\":%s,\"apIP\":\"%s\",\"networkIP\":\"%s\"}",
+             currentCommand, currentFaceName, networkConnected ? "true" : "false", apIPStr, networkIPStr);
+  } else {
+    snprintf(json, sizeof(json),
+             "{\"currentCommand\":\"%s\",\"currentFace\":\"%s\",\"networkConnected\":%s,\"apIP\":\"%s\"}",
+             currentCommand, currentFaceName, networkConnected ? "true" : "false", apIPStr);
   }
-  json += "}";
   server.send(200, "application/json", json);
 }
 
@@ -393,10 +401,11 @@ void setup() {
 
   // --- WIFI CONFIGURATION ---
   // Try to connect to network first if configured
-  if (ENABLE_NETWORK_MODE && String(NETWORK_SSID).length() > 0) {
-    Serial.println("Attempting to connect to network: " + String(NETWORK_SSID));
+  if (ENABLE_NETWORK_MODE && strlen(NETWORK_SSID) > 0) {
+    Serial.print("Attempting to connect to network: ");
+    Serial.println(NETWORK_SSID);
     WiFi.mode(WIFI_AP_STA); // Enable both AP and Station modes
-    WiFi.setHostname(deviceHostname.c_str());
+    WiFi.setHostname(deviceHostname);
     WiFi.begin(NETWORK_SSID, NETWORK_PASS);
     
     // Wait up to 10 seconds for connection
@@ -431,10 +440,20 @@ void setup() {
   Serial.println(myIP);
 
   // Build WiFi info text for scrolling
+  char myIPStr[16];
+  char networkIPStr[16];
+  snprintf(myIPStr, sizeof(myIPStr), "%d.%d.%d.%d", myIP[0], myIP[1], myIP[2], myIP[3]);
+  
   if (networkConnected) {
-    wifiInfoText = "AP: " + String(AP_SSID) + " (" + myIP.toString() + ")  |  Network: " + String(NETWORK_SSID) + " (" + networkIP.toString() + ") or " + deviceHostname + ".local  |  ";
+    snprintf(networkIPStr, sizeof(networkIPStr), "%d.%d.%d.%d", 
+             networkIP[0], networkIP[1], networkIP[2], networkIP[3]);
+    snprintf(wifiInfoText, sizeof(wifiInfoText),
+             "AP: %s (%s)  |  Network: %s (%s) or %s.local  |  ",
+             AP_SSID, myIPStr, NETWORK_SSID, networkIPStr, deviceHostname);
   } else {
-    wifiInfoText = "Connect to WiFi: " + String(AP_SSID) + "  |  Pass: " + String(AP_PASS) + "  |  IP: " + myIP.toString() + "  |  Captive Portal will auto-open!  |  ";
+    snprintf(wifiInfoText, sizeof(wifiInfoText),
+             "Connect to WiFi: %s  |  Pass: %s  |  IP: %s  |  Captive Portal will auto-open!  |  ",
+             AP_SSID, AP_PASS, myIPStr);
   }
   
   // Initialize input tracking
@@ -443,7 +462,7 @@ void setup() {
   showingWifiInfo = false;
 
   // Start mDNS responder for local network discovery
-  if (MDNS.begin(deviceHostname.c_str())) {
+  if (MDNS.begin(deviceHostname)) {
     Serial.println("mDNS responder started");
     Serial.print("Access controller at: http://");
     Serial.print(deviceHostname);
@@ -800,13 +819,13 @@ void setServoAngle(uint8_t channel, int angle) {
   }
 }
 
-bool pressingCheck(String cmd, int ms) {
+bool pressingCheck(const char* cmd, int ms) {
   unsigned long start = millis();
   while (millis() - start < ms) {
     server.handleClient();
     dnsServer.processNextRequest();
     updateAnimatedFace();
-    if (strcmp(currentCommand, cmd.c_str()) != 0) {
+    if (strcmp(currentCommand, cmd) != 0) {
       runStandPose(1);
       return false;
     }
@@ -874,7 +893,7 @@ void updateWifiInfoScroll() {
     
     // Advance scroll position
     wifiScrollPos += 2;
-    if (wifiScrollPos >= (int)(wifiInfoText.length() * 6)) {
+    if (wifiScrollPos >= (int)(strlen(wifiInfoText) * 6)) {
       wifiScrollPos = 0;
     }
   }
