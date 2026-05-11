@@ -209,6 +209,7 @@ void handleRoot() {
 void handleCommandWeb() {
   if (server.hasArg("pose")) {
     const char* cmd = server.arg("pose").c_str();
+    if (strcmp(cmd, "kick") == 0) clearCommandQueue();
     if (enqueueCommand(cmd)) {
       recordInput();
       exitIdle();
