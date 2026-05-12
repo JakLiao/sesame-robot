@@ -1,5 +1,9 @@
 # Sesame Robot Firmware
 
+> [!NOTE]
+> This project is a personal fork and hardware adaptation of the excellent work by **dorianborian/sesame-robot**.
+> Original project: https://github.com/dorianborian/sesame-robot
+
 This document provides technical information on the firmware architecture, control logic, and hardware abstraction layers used in the Sesame Robot.
 
 >[!NOTE]
