@@ -10,6 +10,7 @@ typedef struct {
   uint8_t head;
   uint8_t tail;
   uint8_t count;
+  char currentCmd[16];
 } CommandQueue;
 
 extern CommandQueue cmdQueue;
@@ -22,3 +23,5 @@ bool isQueueFull();
 bool isQueueEmpty();
 uint8_t getQueueCount();
 bool peekQueue(char* outCmd);
+const char* getCurrentCommand();
+void clearCurrentCommand();
